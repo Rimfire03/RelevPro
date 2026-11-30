@@ -24,7 +24,11 @@ public static class SheetPrinter
         if (landscape != pw > ph) (pw, ph) = (ph, pw); // zone imprimable encore donnée dans l'autre orientation
         var w = pw - 2 * margin; var h = ph - 2 * margin;
 
-        var font = Math.Clamp(h / (rows.Count + 3) * 0.3, 8, 13);
+        // ligne sans aucune case à remplir sur la période : inutile de l'imprimer
+        rows = rows.Where(r => r.Cells.Any(c => c.Active)).ToList();
+        // police la plus grande que la hauteur d'une ligne permet (deux lignes de texte tiennent encore)
+        var rowH = (h - 50) / (rows.Count + 1.5);
+        var font = Math.Clamp(rowH * 0.42, 8, 24);
         var root = new Grid { Width = w, Height = h, Background = Brushes.White };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -38,7 +42,7 @@ public static class SheetPrinter
         var grid = new Grid();
         Grid.SetRow(grid, 1);
         if (withSection) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.6, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.5, GridUnitType.Star) });
         foreach (var _ in headers) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         foreach (var _ in rows) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = font * 2.2 });
