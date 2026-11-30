@@ -162,6 +162,33 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OpenView(id, date);
     }
 
+    /// <summary>Exe renommé « relevpro_&lt;vue&gt;_&lt;récurrence&gt;.exe » (ex. relevpro_cvc_hebdo.exe) : ouvre directement la vue dont le nom
+    /// contient &lt;vue&gt; (sans accents ni casse), avec la récurrence donnée si elle est indiquée. Sans correspondance : accueil habituel.</summary>
+    public void OpenViewFromExeName(string? exePath)
+    {
+        var name = System.IO.Path.GetFileNameWithoutExtension(exePath ?? "") ?? "";
+        var parts = name.Split('_', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 2 || Norm(parts[0]) != "relevpro") return;
+        Recurrence? rec = null; var words = new List<string>();
+        foreach (var p in parts.Skip(1))
+        {
+            var n = Norm(p);
+            if (n.StartsWith("hebdo")) rec = Recurrence.Hebdo;
+            else if (n.StartsWith("mensuel")) rec = Recurrence.Mensuel;
+            else if (n.StartsWith("trimestriel")) rec = Recurrence.Trimestriel;
+            else if (n.StartsWith("semestriel")) rec = Recurrence.Semestriel;
+            else if (n.StartsWith("annuel")) rec = Recurrence.Annuel;
+            else words.Add(n);
+        }
+        var key = string.Concat(words);
+        var views = App.Db.ReadingViews.AsNoTracking().ToList().Where(v => rec is null || v.Recurrence == rec).ToList();
+        var view = views.FirstOrDefault(v => Norm(v.Nom) == key) ?? views.FirstOrDefault(v => key.Length > 0 && Norm(v.Nom).Contains(key));
+        if (view is not null) OpenView(view.Id);
+    }
+
+    private static string Norm(string s) =>
+        new string(s.Normalize(System.Text.NormalizationForm.FormD).Where(c => char.IsLetterOrDigit(c)).ToArray()).ToLowerInvariant();
+
     /// <summary>Ouvre une vue ; avec <paramref name="date"/>, la saisie s'ouvre sur la période de cette date.</summary>
     public void OpenView(int viewId, DateTime? date = null)
     {
