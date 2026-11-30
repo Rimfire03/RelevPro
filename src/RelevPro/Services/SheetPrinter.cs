@@ -40,11 +40,11 @@ public static class SheetPrinter
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         foreach (var _ in rows) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = font * 2.2 });
 
-        void Put(int r, int c, string text, bool header = false, bool gray = false)
+        void Put(int r, int c, string text, bool header = false, bool gray = false, double top = 0.7, int span = 1)
         {
             var b = new Border
             {
-                BorderBrush = Brushes.Black, BorderThickness = new Thickness(0.7), Padding = new Thickness(3, 2, 3, 2),
+                BorderBrush = Brushes.Black, BorderThickness = new Thickness(0.7, top, 0.7, 0.7), Padding = new Thickness(3, 2, 3, 2),
                 Background = header ? new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)) : gray ? new SolidColorBrush(Color.FromRgb(0xF3, 0xF4, 0xF6)) : Brushes.White,
                 Child = new TextBlock
                 {
@@ -53,20 +53,29 @@ public static class SheetPrinter
                     Foreground = gray ? Brushes.Gray : Brushes.Black
                 }
             };
-            Grid.SetRow(b, r); Grid.SetColumn(b, c);
+            Grid.SetRow(b, r); Grid.SetColumn(b, c); if (span > 1) Grid.SetRowSpan(b, span);
             grid.Children.Add(b);
         }
 
         if (withSection) Put(0, 0, "Section", true);
         Put(0, offset - 1, "Ligne", true);
         for (var i = 0; i < headers.Count; i++) Put(0, offset + i, headers[i], true);
-        for (var r = 0; r < rows.Count; r++)
+        // sections : un trait épais sépare les groupes, et la cellule « Section » est fusionnée sur toutes les lignes du groupe
+        for (var r = 0; r < rows.Count;)
         {
-            var row = rows[r];
-            if (withSection) Put(r + 1, 0, row.GroupeShown);
-            Put(r + 1, offset - 1, row.Unit.Length > 0 ? $"{row.Title} ({row.Unit})" : row.Title);
-            for (var i = 0; i < headers.Count; i++)
-                Put(r + 1, offset + i, i < row.Cells.Count && !row.Cells[i].Active ? "—" : "", gray: i < row.Cells.Count && !row.Cells[i].Active);
+            var end = r;
+            while (end + 1 < rows.Count && rows[end + 1].Groupe == rows[r].Groupe && rows[r].Groupe.Length > 0) end++;
+            var thick = r > 0 && (rows[r].Groupe.Length > 0 || rows[r - 1].Groupe.Length > 0) ? 2.2 : 0.7; // trait épais entre deux groupes
+            if (withSection) Put(r + 1, 0, rows[r].Groupe, top: thick, span: end - r + 1);
+            for (var k = r; k <= end; k++)
+            {
+                var row = rows[k];
+                var rowTop = k == r ? thick : 0.7;
+                Put(k + 1, offset - 1, row.Unit.Length > 0 ? $"{row.Title} ({row.Unit})" : row.Title, top: rowTop);
+                for (var i = 0; i < headers.Count; i++)
+                    Put(k + 1, offset + i, i < row.Cells.Count && !row.Cells[i].Active ? "—" : "", gray: i < row.Cells.Count && !row.Cells[i].Active, top: rowTop);
+            }
+            r = end + 1;
         }
         root.Children.Add(grid);
 
