@@ -404,43 +404,54 @@ public partial class ReadingViewModel : EditableScreenViewModel
         // un relevé en retard est daté de la période de la case (jamais dans le futur)
         var date = existing?.Date.Date ?? Max(cell.Column.Start, Min(DateTime.Today, cell.Column.End.AddDays(-1)));
         // retour à une valeur proche de 0 : tour complet ou compteur changé ? La consommation en dépend, donc on demande toujours.
-        var tour = false; var replaced = false; var forceNear0 = false;
         var others = all.Where(r => r != existing).ToList();
         var prevR = others.Where(r => r.Date < date).OrderBy(r => r.Date).LastOrDefault();
         var capacity = ConsumptionService.Capacity(meter, all);
-        if (meter.Cumulatif && prevR is not null && value < prevR.Value && value <= prevR.Value * 0.1m)
-        {
-            var likelyTour = capacity > 0 && prevR.Value >= capacity * 0.8m;
-            var head = $"{prevR.Value.ToString("0.####", Fr)} le {prevR.Date:dd/MM/yyyy}, puis {value.ToString("0.####", Fr)} : retour à une valeur proche de 0.\n" +
-                       (likelyTour ? "Le relevé précédent était proche de la capacité : probablement un TOUR complet.\n\n" : "Le relevé précédent était loin de la capacité : probablement un COMPTEUR CHANGÉ.\n\n");
-            var choice = App.Dialogs.ShowChoice($"Retour proche de 0 - {meter.Nom}",
-                head + "Que s'est-il passé ?" + "\n" + "\n" +
-                $"Tour complet : repassé à 0 après {capacity.ToString("0.####", Fr)} ; consommation de l'écart : {(capacity - prevR.Value + value).ToString("0.####", Fr)} {meter.Unite}." + "\n" +
-                $"Compteur changé : le nouveau compteur part de 0 ; consommation de l'écart : {value.ToString("0.####", Fr)} {meter.Unite}." + "\n" +
-                "Autre cause : la valeur est enregistrée comme valeur forcée, à contrôler." + "\n" + "\n" +
-                "La capacité se règle dans la fiche du compteur (mode édition, par défaut : puissance de 10 au-dessus du plus grand relevé).",
-                likelyTour ? "Tour complet (probable)" : "Compteur changé (probable)",
-                likelyTour ? "Compteur changé" : "Tour complet",
-                "Autre cause (forcer la valeur)", "Annuler la saisie");
-            if (choice is < 0 or 3) { ReloadLines(); return; }
-            tour = choice == 0 ? likelyTour : choice == 1 && !likelyTour;
-            replaced = choice is 0 or 1 && !tour;
-            forceNear0 = choice == 2;
-        }
-        var anomalies = ReadingValidator.Check(meter, date, value, others, tour ? capacity : 0, replaced);
+        var near0 = meter.Cumulatif && prevR is not null && value < prevR.Value && value <= prevR.Value * 0.1m;
+        var likelyTour = near0 && capacity > 0 && prevR!.Value >= capacity * 0.8m;
+        // issues du premier écran (retour proche de 0) : 0/1 = tour ou compteur changé selon le choix probable, 2 = autre cause (forcer)
+        (bool Tour, bool Replaced) Outcome(int c) => c == 2 ? (false, false) : ((c == 0) == likelyTour ? (true, false) : (false, true));
+        List<string> Anomalies(int c) { var (t, r) = near0 ? Outcome(c) : (false, false); return ReadingValidator.Check(meter, date, value, others, t ? capacity : 0, r); }
 
-        var forced = false;
-        if (anomalies.Count > 0 && forceNear0) forced = true; // déjà choisi dans la boîte précédente : pas de seconde question
-        else if (anomalies.Count > 0)
+        // un seul enchaînement de pages dans la même fenêtre : retour proche de 0 (si besoin), puis anomalie (si besoin)
+        var flow = Popup.Flow(null, ans =>
         {
-            var choice = App.Dialogs.ShowChoice($"Anomalie de saisie - {meter.Nom}", string.Join("\n", anomalies),
-                "Valider la valeur (forcer, la marquer normale)", "Forcer la valeur (à contrôler plus tard)", "Corriger la saisie");
-            if (choice is not (0 or 1))
+            var i = ans.Count;
+            if (near0 && i == 0)
             {
-                ReloadLines();
-                return;
+                var head = $"{prevR!.Value.ToString("0.####", Fr)} le {prevR.Date:dd/MM/yyyy}, puis {value.ToString("0.####", Fr)} : retour à une valeur proche de 0.\n" +
+                           (likelyTour ? "Le relevé précédent était proche de la capacité : probablement un TOUR complet.\n\n" : "Le relevé précédent était loin de la capacité : probablement un COMPTEUR CHANGÉ.\n\n");
+                var text = head + "Que s'est-il passé ?\n\n" +
+                    $"Tour complet : repassé à 0 après {capacity.ToString("0.####", Fr)} ; consommation de l'écart : {(capacity - prevR.Value + value).ToString("0.####", Fr)} {meter.Unite}.\n" +
+                    $"Compteur changé : le nouveau compteur part de 0 ; consommation de l'écart : {value.ToString("0.####", Fr)} {meter.Unite}.\n" +
+                    "Autre cause : la valeur est enregistrée comme valeur forcée, à contrôler.\n\n" +
+                    "La capacité se règle dans la fiche du compteur (mode édition, par défaut : puissance de 10 au-dessus du plus grand relevé).";
+                var more = Anomalies(0).Count > 0 || Anomalies(1).Count > 0; // une page d'anomalie peut suivre
+                return (new Popup.Page($"Retour proche de 0 - {meter.Nom}", text,
+                    new[] { likelyTour ? "Tour complet (probable)" : "Compteur changé (probable)", likelyTour ? "Compteur changé" : "Tour complet", "Autre cause (forcer la valeur)", "Annuler la saisie" }), more ? 2 : 1);
             }
-            forced = choice == 1; // 0 : acceptée comme normale, ni colorée ni notifiée
+            var c0 = near0 ? ans[0] : -1;
+            if (near0 && c0 == 3) return null; // annulé
+            if (i == (near0 ? 1 : 0) && c0 != 2 && Anomalies(c0).Count > 0)
+                return (new Popup.Page($"Anomalie de saisie - {meter.Nom}", string.Join("\n", Anomalies(c0)),
+                    new[] { "Valider la valeur (forcer, la marquer normale)", "Forcer la valeur (à contrôler plus tard)", "Corriger la saisie" }), i + 1);
+            return null;
+        });
+        if (flow is null) { ReloadLines(); return; }
+        var first = near0 ? flow[0] : -1;
+        if (near0 && first == 3) { ReloadLines(); return; }
+        var (tour, replaced) = near0 ? Outcome(first) : (false, false);
+        var anomalies = Anomalies(first);
+        var forced = false;
+        if (anomalies.Count > 0)
+        {
+            if (near0 && first == 2) forced = true; // choisi sur la première page : pas de seconde question
+            else
+            {
+                var choice = flow[^1];
+                if (choice is not (0 or 1)) { ReloadLines(); return; }
+                forced = choice == 1; // 0 : acceptée comme normale, ni colorée ni notifiée
+            }
         }
 
         if (existing is null)
