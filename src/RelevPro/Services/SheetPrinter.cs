@@ -34,7 +34,7 @@ public static class SheetPrinter
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.Children.Add(new TextBlock
         {
-            Text = $"{title} - {period}", FontSize = font + 5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center
+            Text = $"{title} {period}", FontSize = font + 5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center
         });
 
         var withSection = rows.Any(r => r.Groupe.Length > 0);
@@ -98,6 +98,6 @@ public static class SheetPrinter
         var page = new Grid { Width = pw, Height = ph };
         page.Children.Add(root); root.Margin = new Thickness(margin); root.HorizontalAlignment = HorizontalAlignment.Left; root.VerticalAlignment = VerticalAlignment.Top;
         page.Measure(new Size(pw, ph)); page.Arrange(new Rect(0, 0, pw, ph)); page.UpdateLayout();
-        pd.PrintVisual(page, $"Relevé {title} {period}");
+        pd.PrintVisual(page, $"{title} {period}");
     }
 }
