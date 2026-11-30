@@ -42,12 +42,12 @@ public static class SheetPrinter
         var grid = new Grid();
         Grid.SetRow(grid, 1);
         if (withSection) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.5, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // largeur selon le texte (plafonnée à 30 % : au-delà, le texte passe à la ligne)
         foreach (var _ in headers) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         foreach (var _ in rows) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = font * 2.2 });
 
-        void Put(int r, int c, string text, bool header = false, bool black = false, double top = 0.7, int span = 1, bool bold = false, bool tint = false)
+        void Put(int r, int c, string text, bool header = false, bool black = false, double top = 0.7, int span = 1, bool bold = false, bool tint = false, double maxText = double.PositiveInfinity)
         {
             var b = new Border
             {
@@ -55,7 +55,7 @@ public static class SheetPrinter
                 Background = header ? new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)) : black ? Brushes.Black : tint ? new SolidColorBrush(Color.FromRgb(0xEE, 0xEF, 0xF1)) : Brushes.White,
                 Child = new TextBlock
                 {
-                    Text = text, FontSize = font, FontWeight = header ? FontWeights.SemiBold : bold ? FontWeights.Bold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap,
+                    Text = text, FontSize = font, FontWeight = header ? FontWeights.SemiBold : bold ? FontWeights.Bold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, MaxWidth = maxText,
                     TextAlignment = c >= offset ? TextAlignment.Center : TextAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
                     Foreground = Brushes.Black
                 }
@@ -78,7 +78,7 @@ public static class SheetPrinter
             {
                 var row = rows[k];
                 var rowTop = k == r ? thick : 0.7;
-                Put(k + 1, offset - 1, row.Unit.Length > 0 ? $"{row.Title} ({row.Unit})" : row.Title, top: rowTop);
+                Put(k + 1, offset - 1, row.Unit.Length > 0 ? $"{row.Title} ({row.Unit})" : row.Title, top: rowTop, maxText: w * 0.3);
                 for (var i = 0; i < headers.Count; i++)
                 {
                     var cell = i < row.Cells.Count ? row.Cells[i] : null;
