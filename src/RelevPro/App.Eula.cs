@@ -63,7 +63,7 @@ public partial class App
         catch (Exception ex)
         {
             // Acceptation valable pour cette session ; elle sera redemandée au prochain lancement.
-            MessageBox.Show($"Le contrat a été accepté, mais il n'a pas pu être enregistré dans :\n{EulaFilePath}\n\n{ex.Message}\n\n" +
+            RelevPro.Services.Popup.Show($"Le contrat a été accepté, mais il n'a pas pu être enregistré dans :\n{EulaFilePath}\n\n{ex.Message}\n\n" +
                             "Il vous sera de nouveau présenté au prochain lancement.",
                 "Contrat de licence", MessageBoxButton.OK, MessageBoxImage.Warning);
         }

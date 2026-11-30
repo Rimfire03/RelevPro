@@ -43,7 +43,7 @@ public partial class App
         }
         if (info is null) return false;
 
-        var accepted = MessageBox.Show(
+        var accepted = RelevPro.Services.Popup.Show(
             $"La base de données a été mise à jour par une version plus récente du logiciel : votre version ({CurrentVersion}) ne peut pas l'ouvrir.\n\n" +
             $"La version {info.Version} est disponible. La télécharger et l'installer maintenant ? " +
             "La base de données ne sera pas modifiée. L'application va se fermer puis redémarrer automatiquement.",
@@ -57,7 +57,7 @@ public partial class App
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"La mise à jour a échoué : {ex.Message}", "Mise à jour", MessageBoxButton.OK, MessageBoxImage.Error);
+            RelevPro.Services.Popup.Show($"La mise à jour a échoué : {ex.Message}", "Mise à jour", MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
     }

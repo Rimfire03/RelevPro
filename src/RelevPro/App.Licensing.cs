@@ -15,7 +15,7 @@ public partial class App
             var o = await LicenseManager.CheckAtStartupAsync();
             if (o.Mode is not (LicenseMode.Blocked or LicenseMode.Expired)) return;
 
-            System.Windows.MessageBox.Show("Le mode licence gratuite a été désactivé par l'administrateur.",
+            RelevPro.Services.Popup.Show("Le mode licence gratuite a été désactivé par l'administrateur.",
                 "Licence", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
             var w = new LicenseActivationWindow(o.BlockedMessage, o.Mode);
             if (w.ShowDialog() != true || !w.ActivationSucceeded) Current.Shutdown();

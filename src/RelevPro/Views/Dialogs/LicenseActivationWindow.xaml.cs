@@ -89,7 +89,7 @@ public partial class LicenseActivationWindow : Window
         if (outcome.Mode == LicenseMode.Active)
         {
             if (!string.IsNullOrEmpty(outcome.InfoMessage))
-                MessageBox.Show(this, outcome.InfoMessage, "Licence activÃ©e", MessageBoxButton.OK, MessageBoxImage.Information);
+                RelevPro.Services.Popup.Show(this, outcome.InfoMessage, "Licence activÃ©e", MessageBoxButton.OK, MessageBoxImage.Information);
             Done();
             return;
         }
@@ -113,7 +113,7 @@ public partial class LicenseActivationWindow : Window
         var outcome = await LicenseManager.RequestDemoAsync(profile);
         if (outcome.Mode == LicenseMode.Active)
         {
-            MessageBox.Show(this, outcome.InfoMessage ?? "Démo activée.", "Démo activée", MessageBoxButton.OK, MessageBoxImage.Information);
+            RelevPro.Services.Popup.Show(this, outcome.InfoMessage ?? "Démo activée.", "Démo activée", MessageBoxButton.OK, MessageBoxImage.Information);
             Done();
             return;
         }

@@ -29,7 +29,7 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += (_, ex) =>
         {
-            MessageBox.Show(ex.Exception.ToString(), "Erreur non gérée", MessageBoxButton.OK, MessageBoxImage.Error);
+            RelevPro.Services.Popup.Show(ex.Exception.ToString(), "Erreur non gérée", MessageBoxButton.OK, MessageBoxImage.Error);
             ex.Handled = true;
         };
 
@@ -77,13 +77,13 @@ public partial class App : Application
         {
             // Base plus récente que le logiciel : proposer la mise à jour du logiciel plutôt qu'une erreur.
             if (!(ex.AppTooOld && OfferUpdateForNewerDatabase()))
-                MessageBox.Show(ex.Message, "Démarrage impossible : version de la base de données", MessageBoxButton.OK, MessageBoxImage.Stop);
+                RelevPro.Services.Popup.Show(ex.Message, "Démarrage impossible : version de la base de données", MessageBoxButton.OK, MessageBoxImage.Stop);
             Shutdown(-1);
             return;
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
+            RelevPro.Services.Popup.Show(
                 $"Impossible d'ouvrir la base de données :\n{Settings?.ResolvedTarget.Describe()}\n\n{ex.Message}",
                 "Erreur au démarrage", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(-1);
@@ -110,7 +110,7 @@ public partial class App : Application
         AutoBackup.Start();
 
         if (IsReadOnly)
-            MessageBox.Show(mainWindow, ReadOnlyMessage, "Données en lecture seule", MessageBoxButton.OK, MessageBoxImage.Information);
+            RelevPro.Services.Popup.Show(mainWindow, ReadOnlyMessage, "Données en lecture seule", MessageBoxButton.OK, MessageBoxImage.Information);
 
         NotificationsAtStartup();
 

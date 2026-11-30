@@ -249,7 +249,7 @@ public partial class DynamicEditWindow : Window
         {
             if (!reader())
             {
-                MessageBox.Show(this, "Merci de renseigner tous les champs obligatoires.", "Champs manquants",
+                RelevPro.Services.Popup.Show(this, "Merci de renseigner tous les champs obligatoires.", "Champs manquants",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
