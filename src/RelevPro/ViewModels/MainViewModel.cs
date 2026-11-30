@@ -164,10 +164,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Exe renommé « relevpro_&lt;vue&gt;_&lt;récurrence&gt;.exe » (ex. relevpro_cvc_hebdo.exe) : ouvre directement la vue dont le nom
     /// contient &lt;vue&gt; (sans accents ni casse), avec la récurrence donnée si elle est indiquée. Sans correspondance : accueil habituel.</summary>
-    public void OpenViewFromExeName(string? exePath)
+    public void OpenViewFromExeName(string? exePath, IReadOnlyList<string>? args = null)
     {
-        var name = System.IO.Path.GetFileNameWithoutExtension(exePath ?? "") ?? "";
-        var parts = name.Split('_', StringSplitOptions.RemoveEmptyEntries);
+        // raccourci : « RelevPro.exe --vue "cvc hebdo" » (cible du raccourci) ; sinon nom de l'exe
+        var i = args is null ? -1 : args.ToList().FindIndex(a => a.Equals("--vue", StringComparison.OrdinalIgnoreCase));
+        string[] parts;
+        if (i >= 0 && i + 1 < args!.Count) parts = args[i + 1].Split(new[] { '_', ' ' }, StringSplitOptions.RemoveEmptyEntries).Prepend("relevpro").ToArray();
+        else
+        {
+            var name = System.IO.Path.GetFileNameWithoutExtension(exePath ?? "") ?? "";
+            parts = name.Split('_', StringSplitOptions.RemoveEmptyEntries);
+        }
         if (parts.Length < 2 || Norm(parts[0]) != "relevpro") return;
         Recurrence? rec = null; var words = new List<string>();
         foreach (var p in parts.Skip(1))

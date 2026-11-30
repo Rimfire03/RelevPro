@@ -112,7 +112,7 @@ public partial class App : Application
         if (IsReadOnly)
             RelevPro.Services.Popup.Show(mainWindow, ReadOnlyMessage, "Données en lecture seule", MessageBoxButton.OK, MessageBoxImage.Information);
 
-        (mainWindow.DataContext as ViewModels.MainViewModel)?.OpenViewFromExeName(Environment.ProcessPath);
+        (mainWindow.DataContext as ViewModels.MainViewModel)?.OpenViewFromExeName(Environment.ProcessPath, Environment.GetCommandLineArgs());
         NotificationsAtStartup();
 
         if (Settings.AutoUpdateEnabled) _ = CheckForUpdateOnStartupAsync();
