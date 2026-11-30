@@ -17,8 +17,11 @@ public static class SheetPrinter
         if (pd.ShowDialog() != true) return;
 
         const double margin = 28;
+        // la boîte d'impression peut remettre l'orientation par défaut de l'imprimante : on la réimpose après le choix de l'utilisateur
+        pd.PrintTicket.PageOrientation = landscape ? PageOrientation.Landscape : PageOrientation.Portrait;
         var pw = pd.PrintableAreaWidth > 100 ? pd.PrintableAreaWidth : (landscape ? 1122 : 793);
         var ph = pd.PrintableAreaHeight > 100 ? pd.PrintableAreaHeight : (landscape ? 793 : 1122);
+        if (landscape != pw > ph) (pw, ph) = (ph, pw); // zone imprimable encore donnée dans l'autre orientation
         var w = pw - 2 * margin; var h = ph - 2 * margin;
 
         var font = Math.Clamp(h / (rows.Count + 3) * 0.3, 8, 13);
@@ -27,7 +30,7 @@ public static class SheetPrinter
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.Children.Add(new TextBlock
         {
-            Text = $"{title} - {period}", FontSize = font + 5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8)
+            Text = $"{title} - {period}", FontSize = font + 5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center
         });
 
         var withSection = rows.Any(r => r.Groupe.Length > 0);
@@ -40,17 +43,17 @@ public static class SheetPrinter
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         foreach (var _ in rows) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = font * 2.2 });
 
-        void Put(int r, int c, string text, bool header = false, bool gray = false, double top = 0.7, int span = 1)
+        void Put(int r, int c, string text, bool header = false, bool black = false, double top = 0.7, int span = 1)
         {
             var b = new Border
             {
                 BorderBrush = Brushes.Black, BorderThickness = new Thickness(0.7, top, 0.7, 0.7), Padding = new Thickness(3, 2, 3, 2),
-                Background = header ? new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)) : gray ? new SolidColorBrush(Color.FromRgb(0xF3, 0xF4, 0xF6)) : Brushes.White,
+                Background = header ? new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)) : black ? Brushes.Black : Brushes.White,
                 Child = new TextBlock
                 {
                     Text = text, FontSize = font, FontWeight = header ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap,
                     TextAlignment = c >= offset ? TextAlignment.Center : TextAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = gray ? Brushes.Gray : Brushes.Black
+                    Foreground = Brushes.Black
                 }
             };
             Grid.SetRow(b, r); Grid.SetColumn(b, c); if (span > 1) Grid.SetRowSpan(b, span);
@@ -73,7 +76,12 @@ public static class SheetPrinter
                 var rowTop = k == r ? thick : 0.7;
                 Put(k + 1, offset - 1, row.Unit.Length > 0 ? $"{row.Title} ({row.Unit})" : row.Title, top: rowTop);
                 for (var i = 0; i < headers.Count; i++)
-                    Put(k + 1, offset + i, i < row.Cells.Count && !row.Cells[i].Active ? "—" : "", gray: i < row.Cells.Count && !row.Cells[i].Active, top: rowTop);
+                {
+                    var cell = i < row.Cells.Count ? row.Cells[i] : null;
+                    // case noire : rien à saisir ; valeur déjà saisie (ou tâche cochée) imprimée ; sinon case vide à remplir à la main
+                    var text = cell is null || !cell.Active ? "" : row.IsTask ? (cell.IsDone ? "✓" : "") : cell.Text;
+                    Put(k + 1, offset + i, text, black: cell is { Active: false }, top: rowTop);
+                }
             }
             r = end + 1;
         }
