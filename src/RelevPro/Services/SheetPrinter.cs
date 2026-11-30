@@ -43,12 +43,12 @@ public static class SheetPrinter
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         foreach (var _ in rows) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = font * 2.2 });
 
-        void Put(int r, int c, string text, bool header = false, bool black = false, double top = 0.7, int span = 1, bool bold = false)
+        void Put(int r, int c, string text, bool header = false, bool black = false, double top = 0.7, int span = 1, bool bold = false, bool tint = false)
         {
             var b = new Border
             {
                 BorderBrush = Brushes.Black, BorderThickness = new Thickness(0.7, top, 0.7, 0.7), Padding = new Thickness(3, 2, 3, 2),
-                Background = header ? new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)) : black ? Brushes.Black : Brushes.White,
+                Background = header ? new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)) : black ? Brushes.Black : tint ? new SolidColorBrush(Color.FromRgb(0xEE, 0xEF, 0xF1)) : Brushes.White,
                 Child = new TextBlock
                 {
                     Text = text, FontSize = font, FontWeight = header ? FontWeights.SemiBold : bold ? FontWeights.Bold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap,
@@ -69,7 +69,7 @@ public static class SheetPrinter
             var end = r;
             while (end + 1 < rows.Count && rows[end + 1].Groupe == rows[r].Groupe && rows[r].Groupe.Length > 0) end++;
             var thick = r > 0 && (rows[r].Groupe.Length > 0 || rows[r - 1].Groupe.Length > 0) ? 2.2 : 0.7; // trait épais entre deux groupes
-            if (withSection) Put(r + 1, 0, rows[r].Groupe, top: thick, span: end - r + 1, bold: true);
+            if (withSection) Put(r + 1, 0, rows[r].Groupe, top: thick, span: end - r + 1, bold: true, tint: true);
             for (var k = r; k <= end; k++)
             {
                 var row = rows[k];
