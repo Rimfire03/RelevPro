@@ -6,7 +6,7 @@
             <TextBlock Text="Vues de relevé" Style="{StaticResource HeaderText}"/>
             <TextBlock Text="Chaque vue a une fréquence (hebdomadaire, mensuelle...) et regroupe des compteurs à relever et des tâches à cocher. Les vues d'une même famille sont regroupées dans le menu." Style="{StaticResource SectionText}" Margin="0,4,0,10"/>
             <DockPanel>
-                <Button Content="{Binding EditModeButtonLabel}" Command="{Binding ToggleEditModeCommand}" Style="{StaticResource EditModeButtonStyle}" DockPanel.Dock="Right"/>
+                <Button Content="{Binding EditModeButtonLabel}" Command="{Binding ToggleEditModeCommand}" Style="{StaticResource EditModeButtonStyle}" DockPanel.Dock="Right" Margin="0"/>
                 <Button Content="+ Nouvelle vue" Style="{StaticResource PrimaryButton}" Command="{Binding AddCommand}" HorizontalAlignment="Left" Visibility="{Binding IsEditMode, Converter={StaticResource BoolToVis}}"/>
             </DockPanel>
         </StackPanel>
