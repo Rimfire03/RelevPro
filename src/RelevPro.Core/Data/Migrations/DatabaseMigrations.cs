@@ -18,7 +18,14 @@ internal static class DatabaseMigrations
         (6, "Compteurs : valeurs tronquées", AddTruncate),
         (7, "Lignes : mois de début de période", AddStartMonth),
         (8, "Lignes : exclure de la consommation", AddExcludeConso),
+        (9, "Remplacement de compteur : index de l'ancien et du nouveau compteur", AddReplacementIndexes),
     };
+
+    private static void AddReplacementIndexes(RelevDbContext db)
+    {
+        Add(db, "MeterReadings", "AncienIndex", "TEXT NULL", "numeric(18,4) NULL", "decimal(18,4) NULL", "decimal(18,4) NULL");
+        Add(db, "MeterReadings", "IndexDepart", "TEXT NULL", "numeric(18,4) NULL", "decimal(18,4) NULL", "decimal(18,4) NULL");
+    }
 
     private static void AddExcludeConso(RelevDbContext db) =>
         Add(db, "ViewLines", "ExclureConso", "INTEGER NOT NULL DEFAULT 0", "boolean NOT NULL DEFAULT false", "tinyint(1) NOT NULL DEFAULT 0", "bit NOT NULL DEFAULT 0");
@@ -98,6 +105,7 @@ internal static class DatabaseMigrations
         (6, "Compteurs : valeurs tronquées", AddTruncate),
         (7, "Lignes : mois de début de période", AddStartMonth),
         (8, "Lignes : exclure de la consommation", AddExcludeConso),
+        (9, "Remplacement de compteur : index de l'ancien et du nouveau compteur", AddReplacementIndexes),
     };
 
     internal static IReadOnlyList<(int Version, string Description, Action<RelevDbContext> Apply)> ServerPlan(int fromVersion)

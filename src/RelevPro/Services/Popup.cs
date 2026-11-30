@@ -7,7 +7,7 @@ namespace RelevPro.Services;
 public static class Popup
 {
     /// <summary>Une page du <see cref="Flow"/> : titre, texte et boutons (empilés ; le premier est le bouton par défaut, le dernier répond à Échap).</summary>
-    public sealed record Page(string Title, string Message, string[] Buttons);
+    public sealed record Page(string Title, string Message, string[] Buttons, string[]? Inputs = null);
 
     /// <summary>Message à plusieurs boutons : retourne l'index du bouton choisi, ou -1 si fermée sans choix.</summary>
     public static int Choice(Window? owner, string title, string message, params string[] buttons) =>
@@ -16,7 +16,7 @@ public static class Popup
     /// <summary>Enchaîne plusieurs pages dans la même fenêtre, sans la fermer (« Page 1/2 » si plusieurs). <paramref name="next"/> reçoit
     /// les réponses déjà données et retourne la page suivante avec le nombre total de pages prévu, ou null quand c'est fini.
     /// Retourne les réponses (index de bouton par page), ou null si la fenêtre est fermée avant la fin.</summary>
-    public static List<int>? Flow(Window? owner, Func<IReadOnlyList<int>, (Page Page, int Total)?> next)
+    public static List<int>? Flow(Window? owner, Func<IReadOnlyList<int>, (Page Page, int Total)?> next, List<string[]?>? inputs = null)
     {
         owner ??= Application.Current?.MainWindow is { IsVisible: true } mw ? mw : null;
         var answers = new List<int>();
@@ -40,6 +40,14 @@ public static class Popup
                 MaxHeight = 480, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 14),
                 Content = new TextBlock { Text = step.Page.Message, TextWrapping = TextWrapping.Wrap }
             });
+            var boxes = new List<TextBox>();
+            foreach (var label in step.Page.Inputs ?? Array.Empty<string>())
+            {
+                panel.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3) });
+                var box = new TextBox { Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(0, 0, 0, 10), HorizontalContentAlignment = HorizontalAlignment.Right };
+                boxes.Add(box); panel.Children.Add(box);
+            }
+            if (boxes.Count > 0) window.Loaded += (_, _) => boxes[0].Focus();
             var buttons = step.Page.Buttons;
             for (var i = 0; i < buttons.Length; i++)
             {
@@ -48,6 +56,7 @@ public static class Popup
                 if (Application.Current?.TryFindResource(i == 0 ? "PrimaryButton" : "SecondaryButton") is Style style) b.Style = style;
                 b.Click += (_, _) =>
                 {
+                    inputs?.Add(boxes.Count == 0 ? null : boxes.Select(t => t.Text).ToArray());
                     answers.Add(index);
                     if (next(answers) is { } following) Render(following);
                     else { finished = true; window.Close(); }

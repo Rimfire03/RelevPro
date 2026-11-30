@@ -413,34 +413,51 @@ public partial class ReadingViewModel : EditableScreenViewModel
         (bool Tour, bool Replaced) Outcome(int c) => c == 2 ? (false, false) : ((c == 0) == likelyTour ? (true, false) : (false, true));
         List<string> Anomalies(int c) { var (t, r) = near0 ? Outcome(c) : (false, false); return ReadingValidator.Check(meter, date, value, others, t ? capacity : 0, r); }
 
-        // un seul enchaînement de pages dans la même fenêtre : retour proche de 0 (si besoin), puis anomalie (si besoin)
+        // un seul enchaînement de pages dans la même fenêtre : retour proche de 0 (si besoin), index du remplacement (si compteur changé),
+        // puis anomalie (si besoin)
+        var inputs = new List<string[]?>();
         var flow = Popup.Flow(null, ans =>
         {
             var i = ans.Count;
+            var c0 = near0 && i > 0 ? ans[0] : -1;
             if (near0 && i == 0)
             {
                 var head = $"{prevR!.Value.ToString("0.####", Fr)} le {prevR.Date:dd/MM/yyyy}, puis {value.ToString("0.####", Fr)} : retour à une valeur proche de 0.\n" +
                            (likelyTour ? "Le relevé précédent était proche de la capacité : probablement un TOUR complet.\n\n" : "Le relevé précédent était loin de la capacité : probablement un COMPTEUR CHANGÉ.\n\n");
                 var text = head + "Que s'est-il passé ?\n\n" +
                     $"Tour complet : repassé à 0 après {capacity.ToString("0.####", Fr)} ; consommation de l'écart : {(capacity - prevR.Value + value).ToString("0.####", Fr)} {meter.Unite}.\n" +
-                    $"Compteur changé : le nouveau compteur part de 0 ; consommation de l'écart : {value.ToString("0.####", Fr)} {meter.Unite}.\n" +
+                    "Compteur changé : l'index du remplacement vous sera demandé.\n" +
                     "Autre cause : la valeur est enregistrée comme valeur forcée, à contrôler.\n\n" +
                     "La capacité se règle dans la fiche du compteur (mode édition, par défaut : puissance de 10 au-dessus du plus grand relevé).";
-                var more = Anomalies(0).Count > 0 || Anomalies(1).Count > 0; // une page d'anomalie peut suivre
                 return (new Popup.Page($"Retour proche de 0 - {meter.Nom}", text,
-                    new[] { likelyTour ? "Tour complet (probable)" : "Compteur changé (probable)", likelyTour ? "Compteur changé" : "Tour complet", "Autre cause (forcer la valeur)", "Annuler la saisie" }), more ? 2 : 1);
+                    new[] { likelyTour ? "Tour complet (probable)" : "Compteur changé (probable)", likelyTour ? "Compteur changé" : "Tour complet", "Autre cause (forcer la valeur)", "Annuler la saisie" }), 3);
             }
-            var c0 = near0 ? ans[0] : -1;
             if (near0 && c0 == 3) return null; // annulé
-            if (i == (near0 ? 1 : 0) && c0 != 2 && Anomalies(c0).Count > 0)
+            var repl = near0 && c0 != 2 && Outcome(c0).Replaced;
+            if (repl && i == 1)
+                return (new Popup.Page($"Compteur changé - {meter.Nom}",
+                    "Indiquez les index du remplacement s'ils sont connus. Sinon, laissez vide : la valeur saisie (" + value.ToString("0.####", Fr) + ") servira d'index de départ du nouveau compteur.\n\n" +
+                    "Sans l'ancien index, la consommation du dernier intervalle de l'ancien compteur n'est pas comptée.",
+                    new[] { "Enregistrer", "Annuler la saisie" },
+                    new[] { $"Dernier index de l'ancien compteur (facultatif, {meter.Unite})", $"Index de départ du nouveau compteur (facultatif, {meter.Unite})" }), 3);
+            if (repl && i == 2 && ans[1] == 1) return null; // annulé
+            if (i == (near0 ? (repl ? 2 : 1) : 0) && c0 != 2 && Anomalies(c0).Count > 0)
                 return (new Popup.Page($"Anomalie de saisie - {meter.Nom}", string.Join("\n", Anomalies(c0)),
                     new[] { "Valider la valeur (forcer, la marquer normale)", "Forcer la valeur (à contrôler plus tard)", "Corriger la saisie" }), i + 1);
             return null;
-        });
+        }, inputs);
         if (flow is null) { ReloadLines(); return; }
         var first = near0 ? flow[0] : -1;
         if (near0 && first == 3) { ReloadLines(); return; }
         var (tour, replaced) = near0 ? Outcome(first) : (false, false);
+        decimal? oldIndex = null, startIndex = null;
+        if (replaced)
+        {
+            if (flow[1] == 1) { ReloadLines(); return; }
+            static decimal? Parse(string? t) => decimal.TryParse((t ?? "").Trim().Replace(" ", "").Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : null;
+            oldIndex = Parse(inputs[1]?[0]);
+            startIndex = Parse(inputs[1]?[1]) ?? value; // index de départ inconnu : la valeur saisie sert de départ
+        }
         var anomalies = Anomalies(first);
         var forced = false;
         if (anomalies.Count > 0)
@@ -462,6 +479,8 @@ public partial class ReadingViewModel : EditableScreenViewModel
         existing.Value = value;
         existing.Tour = tour;
         existing.Remplacement = replaced;
+        existing.AncienIndex = replaced ? oldIndex : null;
+        existing.IndexDepart = replaced ? startIndex : null;
         existing.Forced = forced;
         existing.Anomaly = forced ? string.Join(" ", anomalies) : string.Empty;
         existing.EnteredBy = Environment.UserName;

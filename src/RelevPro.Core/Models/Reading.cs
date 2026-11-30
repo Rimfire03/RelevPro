@@ -120,6 +120,13 @@ public class MeterReading : ISiteScoped
     /// <summary>Le compteur a été remplacé depuis le relevé précédent (valeur proche de 0 sans tour) : la consommation de
     /// l'écart est la nouvelle valeur (le nouveau compteur part de 0), jamais négative.</summary>
     public bool Remplacement { get; set; }
+
+    /// <summary>Compteur remplacé : dernier index de l'ancien compteur au moment du remplacement (null = inconnu, aucune consommation ajoutée).</summary>
+    public decimal? AncienIndex { get; set; }
+
+    /// <summary>Compteur remplacé : index de départ du nouveau compteur (null = ancien comportement : part de 0 ; quand il est inconnu à la saisie,
+    /// la valeur saisie sert de départ).</summary>
+    public decimal? IndexDepart { get; set; }
     public string Anomaly { get; set; } = string.Empty;
     public string EnteredBy { get; set; } = string.Empty;
     public DateTime EnteredAt { get; set; } = DateTime.Now;

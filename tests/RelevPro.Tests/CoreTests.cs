@@ -186,6 +186,20 @@ public class CoreTests
     }
 
     [Fact]
+    public void Replaced_meter_counts_old_tail_and_new_start()
+    {
+        MeterReading R(string d, decimal v, bool repl = false, decimal? old = null, decimal? start = null) =>
+            new() { Date = DateTime.Parse(d), Value = v, Remplacement = repl, AncienIndex = old, IndexDepart = start };
+        var start = new DateTime(2026, 1, 1); var end = new DateTime(2026, 2, 1);
+        // 100 -> ancien compteur fini à 130, nouveau parti de 5 et relevé à 20 : (130-100) + (20-5) = 45
+        Assert.Equal(45m, ConsumptionService.Consumption(new[] { R("2026-01-01", 100), R("2026-01-15", 20, true, 130, 5) }, start, end));
+        // index de départ inconnu (valeur saisie = départ), ancien index inconnu : 0
+        Assert.Equal(0m, ConsumptionService.Consumption(new[] { R("2026-01-01", 100), R("2026-01-15", 20, true, null, 20) }, start, end));
+        // ancien comportement (aucun index mémorisé) : le nouveau part de 0
+        Assert.Equal(20m, ConsumptionService.Consumption(new[] { R("2026-01-01", 100), R("2026-01-15", 20, true) }, start, end));
+    }
+
+    [Fact]
     public void Period_start_month_shifts_quarter_semester_year()
     {
         // trimestre commençant en février : fév-avr, mai-juil, août-oct, nov-janv

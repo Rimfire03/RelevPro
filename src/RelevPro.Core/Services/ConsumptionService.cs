@@ -19,7 +19,7 @@ public static class ConsumptionService
 
     /// <summary>Consommation d'une période : du premier relevé de la période jusqu'au premier relevé de la période suivante
     /// (règle des relevés papier : on relève en début de période ; période en cours : jusqu'au dernier relevé). Un relevé « avec tour » compte (capacité - ancienne valeur + nouvelle valeur),
-    /// un relevé « compteur changé » compte sa valeur (le nouveau compteur part de 0) ; toute autre baisse d'index compte 0, jamais une consommation négative.</summary>
+    /// un relevé « compteur changé » compte (dernier index de l'ancien compteur - précédent relevé) + (valeur - index de départ du nouveau, 0 par défaut) ; toute autre baisse d'index compte 0, jamais une consommation négative.</summary>
     public static decimal? Consumption(IReadOnlyList<MeterReading> ordered, DateTime start, DateTime endExclusive, decimal capacity = 0)
     {
         var i0 = -1;
@@ -45,7 +45,8 @@ public static class ConsumptionService
             }
             else if (r.Remplacement)
             {
-                total += Math.Max(0, ordered[i - 1].Value - segStart) + r.Value; // le nouveau compteur part de 0
+                // ancien compteur jusqu'à son dernier index (s'il est connu), puis le nouveau depuis son index de départ (par défaut 0)
+                total += Math.Max(0, (r.AncienIndex ?? ordered[i - 1].Value) - segStart) + Math.Max(0, r.Value - (r.IndexDepart ?? 0));
                 segStart = r.Value;
             }
         }
