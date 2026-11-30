@@ -404,7 +404,7 @@ public partial class ReadingViewModel : EditableScreenViewModel
         // un relevé en retard est daté de la période de la case (jamais dans le futur)
         var date = existing?.Date.Date ?? Max(cell.Column.Start, Min(DateTime.Today, cell.Column.End.AddDays(-1)));
         // retour à une valeur proche de 0 : tour complet ou compteur changé ? La consommation en dépend, donc on demande toujours.
-        var tour = false; var replaced = false;
+        var tour = false; var replaced = false; var forceNear0 = false;
         var others = all.Where(r => r != existing).ToList();
         var prevR = others.Where(r => r.Date < date).OrderBy(r => r.Date).LastOrDefault();
         var capacity = ConsumptionService.Capacity(meter, all);
@@ -413,20 +413,25 @@ public partial class ReadingViewModel : EditableScreenViewModel
             var likelyTour = capacity > 0 && prevR.Value >= capacity * 0.8m;
             var head = $"{prevR.Value.ToString("0.####", Fr)} le {prevR.Date:dd/MM/yyyy}, puis {value.ToString("0.####", Fr)} : retour à une valeur proche de 0.\n" +
                        (likelyTour ? "Le relevé précédent était proche de la capacité : probablement un TOUR complet.\n\n" : "Le relevé précédent était loin de la capacité : probablement un COMPTEUR CHANGÉ.\n\n");
-            tour = App.Dialogs.ShowConfirm($"Le compteur a-t-il fait un tour ? - {meter.Nom}",
-                head + $"Oui : tour complet (repassé à 0 après {capacity.ToString("0.####", Fr)}) ; consommation de l'écart : {(capacity - prevR.Value + value).ToString("0.####", Fr)} {meter.Unite}.\n" +
-                "Non : autre cause (compteur changé, erreur de saisie).\n\nLa capacité se règle dans la fiche du compteur (mode édition, par défaut : puissance de 10 au-dessus du plus grand relevé).");
-            if (!tour)
-            {
-                replaced = App.Dialogs.ShowConfirm($"Compteur changé ? - {meter.Nom}",
-                    head + $"Oui : le compteur a été remplacé ; consommation de l'écart : {value.ToString("0.####", Fr)} {meter.Unite} (le nouveau compteur part de 0).\n" +
-                    "Non : erreur de saisie, la valeur est signalée comme anomalie (vous pourrez la corriger ou la forcer).");
-            }
+            var choice = App.Dialogs.ShowChoice($"Retour proche de 0 - {meter.Nom}",
+                head + "Que s'est-il passé ?" + "\n" + "\n" +
+                $"Tour complet : repassé à 0 après {capacity.ToString("0.####", Fr)} ; consommation de l'écart : {(capacity - prevR.Value + value).ToString("0.####", Fr)} {meter.Unite}." + "\n" +
+                $"Compteur changé : le nouveau compteur part de 0 ; consommation de l'écart : {value.ToString("0.####", Fr)} {meter.Unite}." + "\n" +
+                "Autre cause : la valeur est enregistrée comme valeur forcée, à contrôler." + "\n" + "\n" +
+                "La capacité se règle dans la fiche du compteur (mode édition, par défaut : puissance de 10 au-dessus du plus grand relevé).",
+                likelyTour ? "Tour complet (probable)" : "Compteur changé (probable)",
+                likelyTour ? "Compteur changé" : "Tour complet",
+                "Autre cause (forcer la valeur)", "Annuler la saisie");
+            if (choice is < 0 or 3) { ReloadLines(); return; }
+            tour = choice == 0 ? likelyTour : choice == 1 && !likelyTour;
+            replaced = choice is 0 or 1 && !tour;
+            forceNear0 = choice == 2;
         }
         var anomalies = ReadingValidator.Check(meter, date, value, others, tour ? capacity : 0, replaced);
 
         var forced = false;
-        if (anomalies.Count > 0)
+        if (anomalies.Count > 0 && forceNear0) forced = true; // déjà choisi dans la boîte précédente : pas de seconde question
+        else if (anomalies.Count > 0)
         {
             var choice = App.Dialogs.ShowChoice($"Anomalie de saisie - {meter.Nom}", string.Join("\n", anomalies),
                 "Valider la valeur (forcer, la marquer normale)", "Forcer la valeur (à contrôler plus tard)", "Corriger la saisie");
