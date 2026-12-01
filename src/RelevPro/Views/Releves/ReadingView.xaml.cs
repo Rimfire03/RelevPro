@@ -19,10 +19,22 @@ public partial class ReadingView : UserControl
         InitializeComponent();
         DataContextChanged += (_, e) =>
         {
-            if (e.OldValue is ReadingViewModel o) { o.ColumnsChanged -= RebuildColumns; }
-            if (e.NewValue is ReadingViewModel n) { n.ColumnsChanged += RebuildColumns; LoadHidden(n.ViewId); RebuildColumns(); }
+            if (e.OldValue is ReadingViewModel o) { o.ColumnsChanged -= RebuildColumns; o.PropertyChanged -= OnVmChanged; }
+            if (e.NewValue is ReadingViewModel n) { n.ColumnsChanged += RebuildColumns; n.PropertyChanged += OnVmChanged; LoadHidden(n.ViewId); RebuildColumns(); ApplySectionColumn(); }
         };
         SaisieGrid.PreviewMouseRightButtonUp += OnHeaderRightClick;
+    }
+
+    private void OnVmChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ReadingViewModel.HasSections)) ApplySectionColumn();
+    }
+
+    /// <summary>La colonne « Section » (première) n'apparaît que si une ligne de la vue en utilise une (et si l'utilisateur ne l'a pas masquée).</summary>
+    private void ApplySectionColumn()
+    {
+        if (DataContext is not ReadingViewModel vm || SaisieGrid.Columns.Count == 0) return;
+        SaisieGrid.Columns[0].Visibility = vm.HasSections && !_hidden.Contains(SaisieGrid.Columns[0].Header?.ToString() ?? "") ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>En-têtes (titres) des colonnes masquées par l'utilisateur, conservés quand les colonnes de période sont recréées.</summary>
@@ -44,6 +56,7 @@ public partial class ReadingView : UserControl
         var menu = new ContextMenu();
         foreach (var col in SaisieGrid.Columns)
         {
+            if (col == SaisieGrid.Columns[0] && DataContext is ReadingViewModel { HasSections: false }) continue; // pas de section : rien à afficher ni masquer
             var c = col; var name = c.Header?.ToString() ?? "";
             var item = new MenuItem { Header = name, IsCheckable = true, IsChecked = c.Visibility == Visibility.Visible, StaysOpenOnClick = true };
             item.Click += (_, _) =>

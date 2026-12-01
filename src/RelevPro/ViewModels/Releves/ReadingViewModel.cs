@@ -183,6 +183,8 @@ public partial class ReadingViewModel : EditableScreenViewModel
     [ObservableProperty] private string _consumptionHeader = "Consommation";
     [ObservableProperty] private bool _showStopped;
     public bool HasStopped { get; private set; }
+    /// <summary>Au moins une ligne de la vue a une section : sinon la colonne « Section » est masquée.</summary>
+    public bool HasSections { get; private set; }
 
     partial void OnShowStoppedChanged(bool value) => ReloadLines();
 
@@ -325,6 +327,8 @@ public partial class ReadingViewModel : EditableScreenViewModel
             i = j + 1;
         }
         foreach (var r in built) Lines.Add(r);
+        HasSections = App.Db.ViewLines.AsNoTracking().Any(l => l.ReadingViewId == _viewId && l.Groupe != "");
+        OnPropertyChanged(nameof(HasSections));
         Loaded = true;
     }
 
