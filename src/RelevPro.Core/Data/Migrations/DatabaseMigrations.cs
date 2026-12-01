@@ -19,7 +19,11 @@ internal static class DatabaseMigrations
         (7, "Lignes : mois de début de période", AddStartMonth),
         (8, "Lignes : exclure de la consommation", AddExcludeConso),
         (9, "Remplacement de compteur : index de l'ancien et du nouveau compteur", AddReplacementIndexes),
+        (10, "Vues : nombre de feuilles à imprimer", AddPrintPages),
     };
+
+    private static void AddPrintPages(RelevDbContext db) =>
+        Add(db, "ReadingViews", "PagesImpression", "INTEGER NOT NULL DEFAULT 1", "integer NOT NULL DEFAULT 1", "int NOT NULL DEFAULT 1", "int NOT NULL DEFAULT 1");
 
     private static void AddReplacementIndexes(RelevDbContext db)
     {
@@ -106,6 +110,7 @@ internal static class DatabaseMigrations
         (7, "Lignes : mois de début de période", AddStartMonth),
         (8, "Lignes : exclure de la consommation", AddExcludeConso),
         (9, "Remplacement de compteur : index de l'ancien et du nouveau compteur", AddReplacementIndexes),
+        (10, "Vues : nombre de feuilles à imprimer", AddPrintPages),
     };
 
     internal static IReadOnlyList<(int Version, string Description, Action<RelevDbContext> Apply)> ServerPlan(int fromVersion)

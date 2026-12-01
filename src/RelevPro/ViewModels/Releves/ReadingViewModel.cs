@@ -164,6 +164,7 @@ public partial class ReadingViewModel : EditableScreenViewModel
     internal bool Loaded;
 
     private readonly string _family;
+    private readonly int _printSheets;
     public string ViewName { get; private set; } = string.Empty;
     public string ViewSubtitle { get; private set; } = string.Empty;
     public ObservableCollection<LineRow> Lines { get; } = new();
@@ -196,6 +197,7 @@ public partial class ReadingViewModel : EditableScreenViewModel
         ViewName = v?.Nom ?? "(vue supprimée)";
         _rec = v?.Recurrence ?? Recurrence.Hebdo;
         _family = v?.Famille ?? string.Empty;
+        _printSheets = v?.PagesImpression ?? 1;
         ViewSubtitle = (v is { Famille.Length: > 0 } ? v.Famille + " · " : "") + "Vue " + Periods.Name(_rec).ToLowerInvariant();
         Reload();
     }
@@ -518,7 +520,7 @@ public partial class ReadingViewModel : EditableScreenViewModel
     // ---- Navigation ----
 
     /// <summary>Imprime la période affichée avec des cases vides à remplir à la main (paysage pour une vue hebdomadaire, sinon portrait).</summary>
-    [RelayCommand] private void PrintSheet() => Services.SheetPrinter.Print(string.Join(" ", new[] { "Relevé", App.CurrentSite.Nom, _family, ViewName }.Where(x => !string.IsNullOrWhiteSpace(x))), PeriodTitle, ColumnHeaders, Lines.ToList(), _rec == Recurrence.Hebdo);
+    [RelayCommand] private void PrintSheet() => Services.SheetPrinter.Print(string.Join(" ", new[] { "Relevé", App.CurrentSite.Nom, _family, ViewName }.Where(x => !string.IsNullOrWhiteSpace(x))), PeriodTitle, ColumnHeaders, Lines.ToList(), _rec == Recurrence.Hebdo, _printSheets);
     [RelayCommand] private void Today() => RefDate = DateTime.Today;
     [RelayCommand] private void PreviousPeriod() { var w = Periods.Window(_rec); RefDate = Periods.Previous(w, Periods.Start(w, RefDate)); }
     [RelayCommand] private void NextPeriod() { var w = Periods.Window(_rec); RefDate = Periods.Next(w, Periods.Start(w, RefDate)); }

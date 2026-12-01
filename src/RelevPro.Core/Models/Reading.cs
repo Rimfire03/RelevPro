@@ -68,6 +68,9 @@ public class ReadingView : ISiteScoped
     /// récurrence ou une plus lente (voir <see cref="Services.Periods.IsActive"/>).</summary>
     public Recurrence Recurrence { get; set; } = Recurrence.Hebdo;
     public int Ordre { get; set; }
+
+    /// <summary>Nombre de feuilles sur lesquelles le relevé de la vue est imprimé (1 par défaut).</summary>
+    public int PagesImpression { get; set; } = 1;
     public List<ViewLine> Lines { get; set; } = new();
 }
 

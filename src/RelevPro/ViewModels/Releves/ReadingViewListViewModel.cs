@@ -41,15 +41,16 @@ public partial class ReadingViewListViewModel : EditableScreenViewModel
     /// <summary>Saisie nom, famille et fréquence de la vue.</summary>
     private static bool Edit(string title, ReadingView v)
     {
-        var nom = v.Nom; var fam = v.Famille; var rec = (int)v.Recurrence;
+        var nom = v.Nom; var fam = v.Famille; var rec = (int)v.Recurrence; var feuilles = Math.Clamp(v.PagesImpression, 1, 6) - 1;
         var ok = App.Dialogs.EditFields(title, new List<EditField>
         {
             EditField.Text("Nom de la vue", () => nom, x => nom = x, required: true),
             EditField.Text("Famille (regroupement dans le menu, vide = aucune)", () => fam, x => fam = x),
-            EditField.ComboField("Fréquence de la vue (une colonne par période)", RecurrenceNames, () => rec, x => rec = x)
+            EditField.ComboField("Fréquence de la vue (une colonne par période)", RecurrenceNames, () => rec, x => rec = x),
+            EditField.ComboField("Nombre de feuilles à imprimer pour ce relevé", new List<string> { "1 feuille", "2 feuilles", "3 feuilles", "4 feuilles", "5 feuilles", "6 feuilles" }, () => feuilles, x => feuilles = x)
         });
         if (!ok || string.IsNullOrWhiteSpace(nom)) return false;
-        v.Nom = nom.Trim(); v.Famille = fam.Trim(); v.Recurrence = (Recurrence)rec;
+        v.Nom = nom.Trim(); v.Famille = fam.Trim(); v.Recurrence = (Recurrence)rec; v.PagesImpression = feuilles + 1;
         return true;
     }
 

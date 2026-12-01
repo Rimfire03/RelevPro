@@ -1,17 +1,18 @@
 using System.Printing;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using RelevPro.ViewModels.Releves;
 
 namespace RelevPro.Services;
 
-/// <summary>Impression de la feuille de saisie en cours : cases vides à remplir à la main, tableau étiré sur toute la page.
-/// shortcut: une seule page ; au-delà d'environ 40 lignes la hauteur des cases devient petite, à paginer si besoin.</summary>
+/// <summary>Impression de la feuille de saisie en cours : cases vides à remplir à la main, tableau étiré sur toute la page. Les lignes sont
+/// réparties sur le nombre de feuilles demandé par la vue (1 par défaut), sans couper une section quand c'est évitable.</summary>
 public static class SheetPrinter
 {
     /// <param name="preview">Si renseigné : reçoit la page au lieu de l'envoyer à l'imprimante (A4, sans boîte d'impression) ; sert aux essais.</param>
-    public static void Print(string title, string period, IReadOnlyList<string> headers, IReadOnlyList<LineRow> rows, bool landscape, Action<Visual>? preview = null)
+    public static void Print(string title, string period, IReadOnlyList<string> headers, IReadOnlyList<LineRow> rows, bool landscape, int sheets = 1, Action<Visual>? preview = null)
     {
         var pd = new PrintDialog();
         pd.PrintTicket.PageOrientation = landscape ? PageOrientation.Landscape : PageOrientation.Portrait;
@@ -27,6 +28,53 @@ public static class SheetPrinter
 
         // ligne sans aucune case à remplir sur la période : inutile de l'imprimer
         rows = rows.Where(r => r.Cells.Any(c => c.Active)).ToList();
+        var chunks = Split(rows, Math.Clamp(sheets, 1, 10));
+        var pages = chunks.Select((c, i) => BuildPage(chunks.Count > 1 ? $"{title}" : title, chunks.Count > 1 ? $"{period} - feuille {i + 1}/{chunks.Count}" : period, headers, c, landscape, pw, ph, w, h, margin)).ToList();
+        if (preview is not null) { foreach (var pg in pages) preview(pg); return; }
+        pd.PrintDocument(new PagesPaginator(pages, new Size(pw, ph)), $"{title} {period}");
+    }
+
+    /// <summary>Répartit les lignes sur <paramref name="count"/> feuilles de taille voisine ; une coupure tombe de préférence entre deux sections.</summary>
+    private static List<List<LineRow>> Split(IReadOnlyList<LineRow> rows, int count)
+    {
+        count = Math.Min(count, Math.Max(1, rows.Count));
+        var result = new List<List<LineRow>>();
+        var start = 0;
+        for (var k = 1; k <= count; k++)
+        {
+            var end = k == count ? rows.Count : (int)Math.Round((double)rows.Count * k / count);
+            end = Math.Max(end, start + 1);
+            // coupure déplacée à la fin de la section voisine la plus proche (dans la limite du tiers d'une feuille)
+            if (k < count)
+            {
+                var slack = Math.Max(1, rows.Count / count / 3);
+                for (var d = 0; d <= slack; d++)
+                {
+                    if (end + d < rows.Count && end + d > start && rows[end + d - 1].Groupe != rows[end + d].Groupe) { end += d; break; }
+                    if (end - d > start && end - d < rows.Count && rows[end - d - 1].Groupe != rows[end - d].Groupe) { end -= d; break; }
+                }
+            }
+            if (start >= rows.Count) break;
+            result.Add(rows.Skip(start).Take(end - start).ToList());
+            start = end;
+        }
+        return result;
+    }
+
+    private sealed class PagesPaginator : DocumentPaginator
+    {
+        private readonly List<Grid> _pages; private Size _size;
+        public PagesPaginator(List<Grid> pages, Size size) { _pages = pages; _size = size; }
+        public override DocumentPage GetPage(int pageNumber) => new(_pages[pageNumber], _size, new Rect(_size), new Rect(_size));
+        public override bool IsPageCountValid => true;
+        public override int PageCount => _pages.Count;
+        public override Size PageSize { get => _size; set => _size = value; }
+        public override IDocumentPaginatorSource? Source => null;
+    }
+
+    private static Grid BuildPage(string title, string period, IReadOnlyList<string> headers, IReadOnlyList<LineRow> rows, bool landscape,
+        double pw, double ph, double w, double h, double margin)
+    {
         // police la plus grande que la hauteur d'une ligne permet (deux lignes de texte tiennent encore)
         var rowH = (h - 50) / (rows.Count + 1.5);
         var font = Math.Clamp(rowH * 0.42, 8, 24);
@@ -64,7 +112,7 @@ public static class SheetPrinter
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.Children.Add(new TextBlock
         {
-            Text = $"{title} {period}", FontSize = font + 5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center
+            Text = $"{title} {period}", FontSize = Math.Min(font + 5, 26), TextWrapping = TextWrapping.Wrap, MaxWidth = w, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center
         });
 
         var withSection = rows.Any(r => r.Groupe.Length > 0);
@@ -128,6 +176,6 @@ public static class SheetPrinter
         var page = new Grid { Width = pw, Height = ph };
         page.Children.Add(root); root.Margin = new Thickness(margin); root.HorizontalAlignment = HorizontalAlignment.Left; root.VerticalAlignment = VerticalAlignment.Top;
         page.Measure(new Size(pw, ph)); page.Arrange(new Rect(0, 0, pw, ph)); page.UpdateLayout();
-        if (preview is not null) preview(page); else pd.PrintVisual(page, $"{title} {period}");
+        return page;
     }
 }
