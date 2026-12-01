@@ -11,9 +11,20 @@ namespace RelevPro.Services;
 /// réparties sur le nombre de feuilles demandé par la vue (1 par défaut), sans couper une section quand c'est évitable.</summary>
 public static class SheetPrinter
 {
+    /// <summary>Une ligne imprimable : titre, unité, section, et pour chaque colonne le texte déjà saisi et si la case est à remplir.</summary>
+    /// <summary>Essais : reçoit les pages à la place de l'imprimante (réglé par réflexion par le banc d'essai).</summary>
+    internal static Action<Visual>? TestPreview;
+
+    public sealed record PrintLine(string Title, string Unit, string Groupe, string[] Texts, bool[] Active);
+
+    /// <summary>Lignes de la page de saisie affichée (valeurs saisies : relevé ou « ✓ » pour une tâche cochée).</summary>
+    public static List<PrintLine> From(IEnumerable<LineRow> rows) => rows.Select(r => new PrintLine(r.Title, r.Unit, r.Groupe,
+        r.Cells.Select(c => !c.Active ? "" : r.IsTask ? (c.IsDone ? "✓" : "") : c.Text).ToArray(), r.Cells.Select(c => c.Active).ToArray())).ToList();
+
     /// <param name="preview">Si renseigné : reçoit la page au lieu de l'envoyer à l'imprimante (A4, sans boîte d'impression) ; sert aux essais.</param>
-    public static void Print(string title, string period, IReadOnlyList<string> headers, IReadOnlyList<LineRow> rows, bool landscape, int sheets = 1, Action<Visual>? preview = null)
+    public static void Print(string title, string period, IReadOnlyList<string> headers, IReadOnlyList<PrintLine> rows, bool landscape, int sheets = 1, Action<Visual>? preview = null)
     {
+        preview ??= TestPreview;
         var pd = new PrintDialog();
         pd.PrintTicket.PageOrientation = landscape ? PageOrientation.Landscape : PageOrientation.Portrait;
         if (preview is null && pd.ShowDialog() != true) return;
@@ -27,7 +38,7 @@ public static class SheetPrinter
         var w = pw - 2 * margin; var h = ph - 2 * margin;
 
         // ligne sans aucune case à remplir sur la période : inutile de l'imprimer
-        rows = rows.Where(r => r.Cells.Any(c => c.Active)).ToList();
+        rows = rows.Where(r => r.Active.Any(a => a)).ToList();
         var chunks = Split(rows, Math.Clamp(sheets, 1, 10));
         var pages = chunks.Select((c, i) => BuildPage(chunks.Count > 1 ? $"{title}" : title, chunks.Count > 1 ? $"{period} - feuille {i + 1}/{chunks.Count}" : period, headers, c, landscape, pw, ph, w, h, margin)).ToList();
         if (preview is not null) { foreach (var pg in pages) preview(pg); return; }
@@ -35,10 +46,10 @@ public static class SheetPrinter
     }
 
     /// <summary>Répartit les lignes sur <paramref name="count"/> feuilles de taille voisine ; une coupure tombe de préférence entre deux sections.</summary>
-    private static List<List<LineRow>> Split(IReadOnlyList<LineRow> rows, int count)
+    private static List<List<PrintLine>> Split(IReadOnlyList<PrintLine> rows, int count)
     {
         count = Math.Min(count, Math.Max(1, rows.Count));
-        var result = new List<List<LineRow>>();
+        var result = new List<List<PrintLine>>();
         var start = 0;
         for (var k = 1; k <= count; k++)
         {
@@ -72,7 +83,7 @@ public static class SheetPrinter
         public override IDocumentPaginatorSource? Source => null;
     }
 
-    private static Grid BuildPage(string title, string period, IReadOnlyList<string> headers, IReadOnlyList<LineRow> rows, bool landscape,
+    private static Grid BuildPage(string title, string period, IReadOnlyList<string> headers, IReadOnlyList<PrintLine> rows, bool landscape,
         double pw, double ph, double w, double h, double margin)
     {
         // police la plus grande que la hauteur d'une ligne permet (deux lignes de texte tiennent encore)
@@ -160,10 +171,9 @@ public static class SheetPrinter
                 Put(k + 1, offset - 1, row.Unit.Length > 0 ? $"{row.Title} ({row.Unit})" : row.Title, top: rowTop, maxText: lineW - 14, noWrap: singleLine);
                 for (var i = 0; i < headers.Count; i++)
                 {
-                    var cell = i < row.Cells.Count ? row.Cells[i] : null;
                     // case noire : rien à saisir ; valeur déjà saisie (ou tâche cochée) imprimée ; sinon case vide à remplir à la main
-                    var text = cell is null || !cell.Active ? "" : row.IsTask ? (cell.IsDone ? "✓" : "") : cell.Text;
-                    Put(k + 1, offset + i, text, black: cell is { Active: false }, top: rowTop);
+                    var active = i < row.Active.Length && row.Active[i];
+                    Put(k + 1, offset + i, active && i < row.Texts.Length ? row.Texts[i] : "", black: !active, top: rowTop);
                 }
             }
             r = end + 1;

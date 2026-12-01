@@ -520,7 +520,34 @@ public partial class ReadingViewModel : EditableScreenViewModel
     // ---- Navigation ----
 
     /// <summary>Imprime la période affichée avec des cases vides à remplir à la main (paysage pour une vue hebdomadaire, sinon portrait).</summary>
-    [RelayCommand] private void PrintSheet() => Services.SheetPrinter.Print(string.Join(" ", new[] { "Relevé", App.CurrentSite.Nom, _family, ViewName }.Where(x => !string.IsNullOrWhiteSpace(x))), PeriodTitle, ColumnHeaders, Lines.ToList(), _rec == Recurrence.Hebdo, _printSheets);
+    [RelayCommand] private void PrintSheet() => Services.SheetPrinter.Print(string.Join(" ", new[] { "Relevé", App.CurrentSite.Nom, _family, ViewName }.Where(x => !string.IsNullOrWhiteSpace(x))), PeriodTitle, ColumnHeaders, Services.SheetPrinter.From(Lines), _rec == Recurrence.Hebdo, _printSheets);
+    public bool IsMonthly => _rec == Recurrence.Mensuel;
+
+    /// <summary>Vue mensuelle : feuille de l'année entière (paysage), les 12 mois en colonnes, valeurs déjà saisies imprimées, cases sans relevé à faire en noir.</summary>
+    [RelayCommand]
+    private void PrintYear()
+    {
+        var year = RefDate.Year;
+        var meterIds = Lines.Where(l => l.Line.MeterId != null).Select(l => l.Line.MeterId!.Value).ToList();
+        var readings = App.Db.MeterReadings.AsNoTracking().Where(r => meterIds.Contains(r.MeterId) && r.Date.Year == year).ToList().ToLookup(r => r.MeterId);
+        var lineIds = Lines.Select(l => l.Line.Id).ToList();
+        var done = App.Db.TaskCompletions.AsNoTracking().Where(t => lineIds.Contains(t.ViewLineId)).Select(t => new { t.ViewLineId, t.PeriodStart }).ToList().Select(t => (t.ViewLineId, t.PeriodStart.Date)).ToHashSet();
+        var months = Enumerable.Range(1, 12).Select(m => new DateTime(year, m, 1)).ToList();
+        var rows = Lines.Select(l =>
+        {
+            var r = LineRec(l.Line); var mp = l.Line.MoisPeriode(_rec);
+            var active = months.Select(m => Periods.IsActive(_rec, r, m, mp)).ToArray();
+            var texts = months.Select(m =>
+            {
+                if (l.IsTask) return done.Contains((l.Line.Id, Periods.Start(r, m, mp))) ? "✓" : "";
+                var v = readings[l.Line.MeterId ?? 0].Where(x => x.Date >= m && x.Date < m.AddMonths(1)).OrderBy(x => x.Date).ThenBy(x => x.Id).LastOrDefault();
+                return v is null ? "" : v.Value.ToString("0.####", Fr);
+            }).ToArray();
+            return new Services.SheetPrinter.PrintLine(l.Title, l.Unit, l.Groupe, texts, active);
+        }).ToList();
+        var headers = months.Select(m => Fr.DateTimeFormat.GetAbbreviatedMonthName(m.Month).TrimEnd('.')).ToList();
+        Services.SheetPrinter.Print(string.Join(" ", new[] { "Relevé", App.CurrentSite.Nom, _family, ViewName }.Where(x => !string.IsNullOrWhiteSpace(x))), year.ToString(), headers, rows, true, _printSheets);
+    }
     [RelayCommand] private void Today() => RefDate = DateTime.Today;
     [RelayCommand] private void PreviousPeriod() { var w = Periods.Window(_rec); RefDate = Periods.Previous(w, Periods.Start(w, RefDate)); }
     [RelayCommand] private void NextPeriod() { var w = Periods.Window(_rec); RefDate = Periods.Next(w, Periods.Start(w, RefDate)); }
