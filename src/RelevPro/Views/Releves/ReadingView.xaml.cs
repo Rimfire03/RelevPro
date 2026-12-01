@@ -136,10 +136,12 @@ public partial class ReadingView : UserControl
         {
             if (s is not TextBox tb || tb.DataContext is not LineRow row || i >= row.Cells.Count) return;
             var cell = row.Cells[i];
-            if (!cell.Aberrant) { tb.ContextMenu = null; return; }
+            if (!cell.Aberrant) return; // menu standard du champ de saisie
+            // le menu est ouvert ici même : en changer tb.ContextMenu pendant l'événement ne vaut que pour l'ouverture suivante (1 clic droit sur 2)
+            e.Handled = true;
             var item = new MenuItem { Header = "Valider cette valeur (la marquer normale)" };
             item.Click += (_, _) => row.Owner.ValidateReading(cell);
-            tb.ContextMenu = new ContextMenu { Items = { item } };
+            new ContextMenu { Items = { item }, PlacementTarget = tb, IsOpen = true };
         }));
         box.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((s, e) =>
         {
