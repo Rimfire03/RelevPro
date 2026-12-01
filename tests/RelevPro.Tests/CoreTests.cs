@@ -287,15 +287,15 @@ public class CoreTests
             var f = new DbContextFactory(path);
             f.EnsureDatabaseUpToDate("test");
             using var db = f.Create();
-            db.Meters.Add(new Meter { Nom = "Gaz", Unite = "Nm3", Famille = "Gaz" });
+            db.Meters.Add(new Meter { Nom = "Gaz", Unite = "tonnes", Famille = "Gaz" });
             db.SaveChanges();
             CatalogService.EnsureDefaults(db);
             Assert.Contains("kWh", CatalogService.Names(db, CatalogKind.Unite));
-            Assert.Contains("Nm3", CatalogService.Names(db, CatalogKind.Unite)); // unité déjà saisie sur un compteur
+            Assert.Contains("tonnes", CatalogService.Names(db, CatalogKind.Unite)); // unité déjà saisie sur un compteur
             Assert.Contains("Chauffage", CatalogService.Names(db, CatalogKind.Famille));
             Assert.False(CatalogService.Add(db, CatalogKind.Unite, "KWH")); // doublon, casse ignorée
 
-            Assert.True(CatalogService.Rename(db, CatalogKind.Unite, "Nm3", "m³ normaux"));
+            Assert.True(CatalogService.Rename(db, CatalogKind.Unite, "tonnes", "m³ normaux"));
             Assert.Equal("m³ normaux", db.Meters.Single().Unite);
             CatalogService.Delete(db, CatalogKind.Famille, "Gaz");
             Assert.Equal("", db.Meters.Single().Famille);

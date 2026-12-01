@@ -7,7 +7,9 @@ namespace RelevPro.Core.Services;
 /// <summary>Catalogues modifiables (unités, familles de compteurs) alimentant les listes déroulantes.</summary>
 public static class CatalogService
 {
-    private static readonly string[] DefaultUnits = { "m³", "L", "kWh", "MWh", "h", "°C", "bar", "%", "mg/L", "u" };
+    private static readonly string[] DefaultUnits = { "m³", "Nm³", "L", "kW", "kWh", "MWh", "h", "°C", "bar", "%", "mg/L", "u" };
+    /// <summary>Unités ajoutées après la première version : complétées aussi dans un catalogue déjà rempli.</summary>
+    private static readonly string[] LateUnits = { "Nm³", "kW" };
     private static readonly string[] DefaultFamilies = { "Électricité", "Plomberie", "Chauffage", "Gaz", "Climatisation", "Traitement de l'eau" };
 
     public static List<string> Names(RelevDbContext db, CatalogKind kind) =>
@@ -22,7 +24,7 @@ public static class CatalogService
             var existing = db.CatalogItems.Where(c => c.Kind == kind).ToList();
             var next = existing.Count == 0 ? 0 : existing.Max(c => c.Ordre) + 1;
             var names = existing.Select(c => c.Nom).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
-            var wanted = existing.Count == 0 ? defaults.AsEnumerable() : Enumerable.Empty<string>();
+            var wanted = existing.Count == 0 ? defaults.AsEnumerable() : kind == CatalogKind.Unite ? LateUnits : Enumerable.Empty<string>();
             var used = db.Meters.AsNoTracking().Select(m => kind == CatalogKind.Unite ? m.Unite : m.Famille).Distinct().ToList();
             foreach (var n in wanted.Concat(used).Select(x => x.Trim()).Where(x => x.Length > 0))
                 if (names.Add(n)) { db.CatalogItems.Add(new CatalogItem { Kind = kind, Nom = n, Ordre = next++ }); changed = true; }
