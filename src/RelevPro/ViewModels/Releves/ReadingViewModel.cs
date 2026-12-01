@@ -555,6 +555,53 @@ public partial class ReadingViewModel : EditableScreenViewModel
     [ObservableProperty] private LineRow? _selectedLine;
 
     [RelayCommand] private void EditSelected() { if (GuardEdit() && SelectedLine is { } l) EditLine(l); else if (SelectedLine is null && App.IsEditMode) App.Dialogs.ShowMessage("Modifier", "Sélectionnez d'abord une ligne dans le tableau."); }
+    [RelayCommand] private void DuplicateSelected() { if (GuardEdit() && SelectedLine is { } l) DuplicateLine(l); else if (SelectedLine is null && App.IsEditMode) App.Dialogs.ShowMessage("Dupliquer", "Sélectionnez d'abord une ligne dans le tableau."); }
+
+    /// <summary>Copie la ligne juste après elle (même récurrence, mois de départ, section, exclusion) : une tâche est recopiée telle quelle ;
+    /// un compteur est recopié sans relevés (nouveau compteur « … (copie) »). La fiche de la copie s'ouvre pour la renommer.</summary>
+    internal void DuplicateLine(LineRow row)
+    {
+        if (!App.GuardWritable() || !GuardEdit()) return;
+        var src = App.Db.ViewLines.Include(l => l.Meter).First(l => l.Id == row.Line.Id);
+        var copy = new ViewLine
+        {
+            ReadingViewId = _viewId, Kind = src.Kind, Recurrence = src.Recurrence, MoisDebut = src.MoisDebut, Groupe = src.Groupe,
+            ExclureConso = src.ExclureConso, CreatedOn = DateTime.Today, Ordre = src.Ordre + 1
+        };
+        if (src.Kind == LineKind.Tache) copy.Libelle = src.Libelle + " (copie)";
+        else if (src.Meter is { } m)
+            copy.Meter = new Meter
+            {
+                Nom = m.Nom + " (copie)", Unite = m.Unite, Famille = m.Famille, Ordre = m.Ordre, SeuilEcartPct = m.SeuilEcartPct, SeuilHaut = m.SeuilHaut,
+                Cumulatif = m.Cumulatif, Capacite = m.Capacite, Tronquer = m.Tronquer
+            };
+        foreach (var l in App.Db.ViewLines.Where(l => l.ReadingViewId == _viewId && l.Ordre > src.Ordre).ToList()) l.Ordre++; // fait de la place juste après l'original
+        App.Db.ViewLines.Add(copy);
+        App.Db.SaveChanges();
+        Reload();
+        _main?.RefreshNotificationBadge();
+        if (Lines.FirstOrDefault(r => r.Line.Id == copy.Id) is { } newRow) EditLine(newRow);
+    }
+
+    [RelayCommand] private void MoveUp() => MoveSelected(-1);
+    [RelayCommand] private void MoveDown() => MoveSelected(1);
+
+    /// <summary>Déplace la ligne sélectionnée d'un cran (avec la ligne affichée voisine). Les ordres sont d'abord renumérotés : plusieurs lignes peuvent avoir le même.</summary>
+    private void MoveSelected(int direction)
+    {
+        if (!GuardEdit()) return;
+        if (SelectedLine is not { } sel) { if (App.IsEditMode) App.Dialogs.ShowMessage("Déplacer", "Sélectionnez d'abord une ligne dans le tableau."); return; }
+        var shown = Lines.ToList(); var i = shown.IndexOf(sel); var j = i + direction;
+        if (i < 0 || j < 0 || j >= shown.Count || !App.GuardWritable()) return;
+        var all = App.Db.ViewLines.Where(l => l.ReadingViewId == _viewId).OrderBy(l => l.Ordre).ThenBy(l => l.Id).ToList();
+        for (var k = 0; k < all.Count; k++) all[k].Ordre = k;
+        var a = all.First(l => l.Id == sel.Line.Id); var b = all.First(l => l.Id == shown[j].Line.Id);
+        (a.Ordre, b.Ordre) = (b.Ordre, a.Ordre);
+        App.Db.SaveChanges();
+        Reload();
+        SelectedLine = Lines.FirstOrDefault(r => r.Line.Id == a.Id);
+    }
+
     [RelayCommand] private void DeleteSelected() { if (GuardEdit() && SelectedLine is { } l) DeleteLine(l); else if (SelectedLine is null && App.IsEditMode) App.Dialogs.ShowMessage("Supprimer", "Sélectionnez d'abord une ligne dans le tableau."); }
 
     [RelayCommand] private void ManageUnits() { if (!GuardEdit()) return; new Views.Dialogs.CatalogWindow(CatalogKind.Unite, "Catalogue des unités") { Owner = Application.Current.MainWindow }.ShowDialog(); }
