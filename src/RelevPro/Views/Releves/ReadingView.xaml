@@ -47,7 +47,7 @@
                             </Style>
                         </DataGrid.CellStyle>
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Section" Binding="{Binding GroupeShown}" IsReadOnly="True" Width="190" MinWidth="80">
+                            <DataGridTextColumn Header="Section" Binding="{Binding GroupeShown}" IsReadOnly="True" Width="Auto" MinWidth="80">
                                 <DataGridTextColumn.CellStyle>
                                     <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                                         <Setter Property="BorderBrush" Value="{Binding HorizontalGridLinesBrush, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>

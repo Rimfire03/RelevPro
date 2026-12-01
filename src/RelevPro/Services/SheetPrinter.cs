@@ -82,7 +82,7 @@ public static class SheetPrinter
         // colonnes Ligne et Section : largeur selon le texte, plafonnée ; la police baisse jusqu'à ce que tous les textes tiennent dans leur cellule
         // feuille mensuelle (portrait, peu de colonnes) : le nom de la ligne tient sur une seule ligne ; feuille hebdomadaire : retour à la ligne au-delà de 30 %
         var singleLine = !landscape;
-        double lineCap = w * (singleLine ? 0.7 : 0.3), secCap = w * 0.15;
+        double lineCap = w * (singleLine ? 0.7 : 0.3), secCap = w * 0.25;
         var lineTexts = rows.Select(r => r.Unit.Length > 0 ? $"{r.Title} ({r.Unit})" : r.Title).ToList();
         var groups = new List<(string Text, int Rows)>();
         for (var r = 0; r < rows.Count;)
@@ -101,6 +101,7 @@ public static class SheetPrinter
             lineW = Math.Min(lineCap, lineTexts.Count == 0 ? 0 : lineTexts.Max(t => Natural(t, f, false)));
             secW = Math.Max(Natural("Section", f, true), Math.Min(secCap, groups.Count == 0 ? 0 : groups.Max(g => Natural(g.Text, f, true))));
             lineW = Math.Max(lineW, Natural("Ligne", f, true));
+            if (groups.Any(g => Natural(g.Text, f, true) > secCap)) return false; // la section tient toujours sur une seule ligne
             var avail = (h - (f + 5) * 1.4 - 8 - f * 2.4) / Math.Max(1, rows.Count); // hauteur d'une ligne après titre et en-têtes
             if (singleLine && lineTexts.Any(t => Natural(t, f, false) > lineCap)) return false; // une ligne : le texte entier doit tenir
             return lineTexts.All(t => Needed(t, f, false, lineW) <= avail) && groups.All(g => Needed(g.Text, f, true, secW) <= avail * g.Rows);
@@ -151,7 +152,7 @@ public static class SheetPrinter
             var end = r;
             while (end + 1 < rows.Count && rows[end + 1].Groupe == rows[r].Groupe && rows[r].Groupe.Length > 0) end++;
             var thick = r > 0 && (rows[r].Groupe.Length > 0 || rows[r - 1].Groupe.Length > 0) ? 2.2 : 0.7; // trait épais entre deux groupes
-            if (withSection) Put(r + 1, 0, rows[r].Groupe, top: thick, span: end - r + 1, bold: true, tint: true, maxText: secW - 10);
+            if (withSection) Put(r + 1, 0, rows[r].Groupe, top: thick, span: end - r + 1, bold: true, tint: true, maxText: secW - 10, noWrap: true);
             for (var k = r; k <= end; k++)
             {
                 var row = rows[k];
