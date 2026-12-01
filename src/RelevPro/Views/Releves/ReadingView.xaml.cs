@@ -131,17 +131,24 @@ public partial class ReadingView : UserControl
         box.SetValue(Control.PaddingProperty, new Thickness(6, 0, 6, 0)); // le style du thème (padding 8,7) rogne le texte dans une ligne de 34 px
         box.SetValue(FrameworkElement.MinHeightProperty, 0.0);
         box.SetBinding(FrameworkElement.ToolTipProperty, new Binding($"Cells[{i}].Tip"));
-        // clic droit : menu « valider » uniquement sur une valeur aberrante (sinon menu standard du champ de saisie)
-        box.AddHandler(FrameworkElement.ContextMenuOpeningEvent, new ContextMenuEventHandler((s, e) =>
+        // clic droit : menu standard du champ (couper / copier / coller) + « Valider cette valeur » quand la case est aberrante.
+        // Le menu est posé une fois au chargement de la case et sa dernière entrée est affichée selon la case au moment de l'ouverture.
+        box.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) =>
         {
-            if (s is not TextBox tb || tb.DataContext is not LineRow row || i >= row.Cells.Count) return;
-            var cell = row.Cells[i];
-            if (!cell.Aberrant) return; // menu standard du champ de saisie
-            // le menu est ouvert ici même : en changer tb.ContextMenu pendant l'événement ne vaut que pour l'ouverture suivante (1 clic droit sur 2)
-            e.Handled = true;
-            var item = new MenuItem { Header = "Valider cette valeur (la marquer normale)" };
-            item.Click += (_, _) => row.Owner.ValidateReading(cell);
-            new ContextMenu { Items = { item }, PlacementTarget = tb, IsOpen = true };
+            if (s is not TextBox tb || tb.ContextMenu is not null) return;
+            var validate = new MenuItem { Header = "Valider cette valeur (la marquer normale)" };
+            var separator = new Separator();
+            validate.Click += (_, _) => { if (tb.DataContext is LineRow r && i < r.Cells.Count) r.Owner.ValidateReading(r.Cells[i]); };
+            var menu = new ContextMenu();
+            foreach (var cmd in new RoutedUICommand[] { ApplicationCommands.Cut, ApplicationCommands.Copy, ApplicationCommands.Paste })
+                menu.Items.Add(new MenuItem { Command = cmd, CommandTarget = tb });
+            menu.Items.Add(separator); menu.Items.Add(validate);
+            menu.Opened += (_, _) =>
+            {
+                var aberrant = tb.DataContext is LineRow r && i < r.Cells.Count && r.Cells[i].Aberrant;
+                separator.Visibility = validate.Visibility = aberrant ? Visibility.Visible : Visibility.Collapsed;
+            };
+            tb.ContextMenu = menu;
         }));
         box.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((s, e) =>
         {
