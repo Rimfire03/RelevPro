@@ -8,34 +8,81 @@
 
             <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
                 <StackPanel>
-                    <TextBlock Text="Compteurs et vues de relevé" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Text="Vues, compteurs et tâches" FontWeight="SemiBold" Margin="0,0,0,6"/>
                     <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
-                        Créez des vues de relevé (menu « Relevés »). Chaque vue est indépendante : en mode édition, ajoutez-y
-                        des lignes, un compteur à relever ou une tâche à cocher, avec leur récurrence (hebdomadaire, mensuelle,
-                        trimestrielle, semestrielle, annuelle). Un compteur appartient à une seule vue ; les unités et les
-                        familles se gèrent avec les boutons « Unités… » et « Familles… » de la vue.
+                        Créez des vues de relevé (menu « Relevés »), chacune avec sa récurrence (hebdomadaire, mensuelle...). Les vues d'une
+                        même famille sont regroupées dans le menu. Activez le « Mode édition » pour modifier : « + Compteur » et « + Tâche »
+                        ajoutent une ligne ; sélectionnez une ligne puis « Modifier la ligne » ou « Supprimer la ligne ».
+                        Pour chaque ligne vous réglez : sa récurrence (jamais plus rapide que la vue), le mois de départ de la période de
+                        calcul (lignes trimestrielles, semestrielles, annuelles), une section (qui regroupe les lignes ; la colonne
+                        « Section » n'apparaît que si une ligne en utilise une) et, pour un compteur, « Exclure cette ligne de la
+                        consommation » (la saisie reste possible, mais la ligne n'entre plus dans les consommations mensuelle, annuelle ni
+                        dans les statistiques).
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap" Margin="0,8,0,0">
+                        Fiche d'un compteur : unité (catalogue « Unités… »), famille (« Familles… »), type (compteur cumulatif ou
+                        mesure), capacité avant retour à 0, seuils d'alerte, état « arrêté » (plus de saisie ni de notification, historique
+                        conservé) et « Tronquer les valeurs » (supprime les chiffres après la virgule ; les relevés existants sont tronqués).
                     </TextBlock>
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
                 <StackPanel>
-                    <TextBlock Text="Saisie et contrôles" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Text="Saisie" FontWeight="SemiBold" Margin="0,0,0,6"/>
                     <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
-                        Choisissez la date de saisie, tapez la valeur puis Entrée (ou « Enregistrer »). Un compteur ne peut qu'augmenter :
-                        une valeur inférieure au relevé précédent, ou une consommation bien supérieure à l'habituel (seuil réglable par
-                        compteur), déclenche une alerte. Vous pouvez alors corriger, ou forcer la valeur (conservée avec son anomalie et
-                        signalée dans les notifications).
+                        Naviguez entre les périodes avec ◀ ▶, « Aujourd'hui » ou la date. Tapez la valeur dans la case de la semaine
+                        voulue puis Entrée : la case de la ligne suivante prend le focus. Effacer une case supprime le relevé. Les tâches
+                        se cochent ; elles sont enregistrées immédiatement. Les cases en rouge pastel sont en retard.
+                        Clic droit sur l'en-tête d'une colonne pour masquer ou afficher des colonnes (le choix est mémorisé).
                     </TextBlock>
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
                 <StackPanel>
-                    <TextBlock Text="Récapitulatifs et export" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Text="Contrôles, anomalies et valeurs aberrantes" FontWeight="SemiBold" Margin="0,0,0,6"/>
                     <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
-                        Chaque vue a un onglet de consommations par mois et un par an. Paramètres &gt; Exports : export Excel d'une année.
-                        « Notifications » liste les saisies en retard, celles à faire et les valeurs forcées.
+                        Une valeur inférieure au relevé précédent, supérieure au relevé suivant, ou une consommation nettement au-dessus du
+                        rythme habituel du compteur (seuils réglables) déclenche une fenêtre « Anomalie de saisie » :
+                        « Valider la valeur » (acceptée comme normale), « Forcer la valeur » (enregistrée à contrôler plus tard) ou
+                        « Corriger la saisie ».
+                        Une valeur forcée devient « aberrante » : case violette et notification (un clic dessus ouvre la bonne vue à la bonne
+                        date). Clic droit sur la case, « Valider cette valeur », pour la reconnaître normale. Elle redevient normale
+                        automatiquement si une correction voisine lève l'anomalie.
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap" Margin="0,8,0,0">
+                        Retour proche de 0 : une seule fenêtre à pages (« Page 1/x ») demande s'il s'agit d'un tour complet, d'un compteur
+                        changé ou d'une autre cause. Pour un compteur changé, saisissez si possible le dernier index de l'ancien compteur et
+                        l'index de départ du nouveau ; sinon la valeur saisie sert d'index de départ.
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Consommations, statistiques et export" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
+                        Chaque vue a un onglet de consommation par mois, un par an et un onglet « Statistiques » en graphiques (barres
+                        mensuelles avec comparaison à l'année précédente, courbes des mesures, taux de réalisation des tâches). Ils se
+                        remplissent seuls à partir des saisies. Paramètres &gt; Exports : export Excel d'une année.
+                        « Notifications » (la cloche) liste les saisies en retard, celles à faire et les valeurs aberrantes.
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Impression et raccourcis" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap">
+                        « Imprimer » (page de saisie) sort la feuille de la période affichée : paysage pour une vue hebdomadaire, portrait
+                        sinon, titre « Relevé site dossier vue mois année ». Les valeurs déjà saisies sont imprimées, les cases à ne pas
+                        remplir sont noires et les lignes sans relevé à faire sur la période sont omises.
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource SectionText}" TextWrapping="Wrap" Margin="0,8,0,0">
+                        Ouvrir directement une vue : dans la cible d'un raccourci, ajoutez par exemple  --vue "cvc hebdo"  après le chemin de
+                        RelevPro.exe (nom de la vue, puis récurrence facultative). Un exe renommé « relevpro_cvc_hebdo.exe » fonctionne
+                        aussi, mais une mise à jour automatique le remplace.
                     </TextBlock>
                 </StackPanel>
             </Border>
