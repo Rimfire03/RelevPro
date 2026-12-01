@@ -32,7 +32,9 @@ public static class SheetPrinter
         var font = Math.Clamp(rowH * 0.42, 8, 24);
 
         // colonnes Ligne et Section : largeur selon le texte, plafonnée ; la police baisse jusqu'à ce que tous les textes tiennent dans leur cellule
-        double lineCap = w * 0.3, secCap = w * 0.15;
+        // feuille mensuelle (portrait, peu de colonnes) : le nom de la ligne tient sur une seule ligne ; feuille hebdomadaire : retour à la ligne au-delà de 30 %
+        var singleLine = !landscape;
+        double lineCap = w * (singleLine ? 0.7 : 0.3), secCap = w * 0.15;
         var lineTexts = rows.Select(r => r.Unit.Length > 0 ? $"{r.Title} ({r.Unit})" : r.Title).ToList();
         var groups = new List<(string Text, int Rows)>();
         for (var r = 0; r < rows.Count;)
@@ -43,7 +45,7 @@ public static class SheetPrinter
             r = end + 1;
         }
         static TextBlock Probe(string t, double f, bool bold) => new() { Text = t, FontSize = f, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
-        static double Natural(string t, double f, bool bold) { var tb = Probe(t, f, bold); tb.TextWrapping = TextWrapping.NoWrap; tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); return tb.DesiredSize.Width + 10; }
+        static double Natural(string t, double f, bool bold) { var tb = Probe(t, f, bold); tb.TextWrapping = TextWrapping.NoWrap; tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); return tb.DesiredSize.Width + 18; }
         static double Needed(string t, double f, bool bold, double colWidth) { var tb = Probe(t, f, bold); tb.Measure(new Size(Math.Max(10, colWidth - 10), double.PositiveInfinity)); return tb.DesiredSize.Height + 6; }
         double lineW = 0, secW = 0;
         bool Fits(double f)
@@ -52,6 +54,7 @@ public static class SheetPrinter
             secW = Math.Max(Natural("Section", f, true), Math.Min(secCap, groups.Count == 0 ? 0 : groups.Max(g => Natural(g.Text, f, true))));
             lineW = Math.Max(lineW, Natural("Ligne", f, true));
             var avail = (h - (f + 5) * 1.4 - 8 - f * 2.4) / Math.Max(1, rows.Count); // hauteur d'une ligne après titre et en-têtes
+            if (singleLine && lineTexts.Any(t => Natural(t, f, false) > lineCap)) return false; // une ligne : le texte entier doit tenir
             return lineTexts.All(t => Needed(t, f, false, lineW) <= avail) && groups.All(g => Needed(g.Text, f, true, secW) <= avail * g.Rows);
         }
         while (font > 6 && !Fits(font)) font -= 0.5;
@@ -74,7 +77,7 @@ public static class SheetPrinter
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         foreach (var _ in rows) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = font * 2.2 });
 
-        void Put(int r, int c, string text, bool header = false, bool black = false, double top = 0.7, int span = 1, bool bold = false, bool tint = false, double maxText = double.PositiveInfinity)
+        void Put(int r, int c, string text, bool header = false, bool black = false, double top = 0.7, int span = 1, bool bold = false, bool tint = false, double maxText = double.PositiveInfinity, bool noWrap = false)
         {
             var b = new Border
             {
@@ -82,7 +85,7 @@ public static class SheetPrinter
                 Background = header ? new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)) : black ? Brushes.Black : tint ? new SolidColorBrush(Color.FromRgb(0xEE, 0xEF, 0xF1)) : Brushes.White,
                 Child = new TextBlock
                 {
-                    Text = text, FontSize = font, FontWeight = header ? FontWeights.SemiBold : bold ? FontWeights.Bold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, MaxWidth = maxText,
+                    Text = text, FontSize = font, FontWeight = header ? FontWeights.SemiBold : bold ? FontWeights.Bold : FontWeights.Normal, TextWrapping = noWrap ? TextWrapping.NoWrap : TextWrapping.Wrap, MaxWidth = maxText,
                     TextAlignment = c >= offset ? TextAlignment.Center : TextAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
                     Foreground = Brushes.Black
                 }
@@ -105,7 +108,7 @@ public static class SheetPrinter
             {
                 var row = rows[k];
                 var rowTop = k == r ? thick : 0.7;
-                Put(k + 1, offset - 1, row.Unit.Length > 0 ? $"{row.Title} ({row.Unit})" : row.Title, top: rowTop, maxText: lineW - 10);
+                Put(k + 1, offset - 1, row.Unit.Length > 0 ? $"{row.Title} ({row.Unit})" : row.Title, top: rowTop, maxText: lineW - 14, noWrap: singleLine);
                 for (var i = 0; i < headers.Count; i++)
                 {
                     var cell = i < row.Cells.Count ? row.Cells[i] : null;
