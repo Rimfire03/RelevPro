@@ -10,17 +10,18 @@ namespace RelevPro.Services;
 /// shortcut: une seule page ; au-delà d'environ 40 lignes la hauteur des cases devient petite, à paginer si besoin.</summary>
 public static class SheetPrinter
 {
-    public static void Print(string title, string period, IReadOnlyList<string> headers, IReadOnlyList<LineRow> rows, bool landscape)
+    /// <param name="preview">Si renseigné : reçoit la page au lieu de l'envoyer à l'imprimante (A4, sans boîte d'impression) ; sert aux essais.</param>
+    public static void Print(string title, string period, IReadOnlyList<string> headers, IReadOnlyList<LineRow> rows, bool landscape, Action<Visual>? preview = null)
     {
         var pd = new PrintDialog();
         pd.PrintTicket.PageOrientation = landscape ? PageOrientation.Landscape : PageOrientation.Portrait;
-        if (pd.ShowDialog() != true) return;
+        if (preview is null && pd.ShowDialog() != true) return;
 
         const double margin = 28;
         // la boîte d'impression peut remettre l'orientation par défaut de l'imprimante : on la réimpose après le choix de l'utilisateur
         pd.PrintTicket.PageOrientation = landscape ? PageOrientation.Landscape : PageOrientation.Portrait;
-        var pw = pd.PrintableAreaWidth > 100 ? pd.PrintableAreaWidth : (landscape ? 1122 : 793);
-        var ph = pd.PrintableAreaHeight > 100 ? pd.PrintableAreaHeight : (landscape ? 793 : 1122);
+        var pw = preview is null && pd.PrintableAreaWidth > 100 ? pd.PrintableAreaWidth : (landscape ? 1122 : 793);
+        var ph = preview is null && pd.PrintableAreaHeight > 100 ? pd.PrintableAreaHeight : (landscape ? 793 : 1122);
         if (landscape != pw > ph) (pw, ph) = (ph, pw); // zone imprimable encore donnée dans l'autre orientation
         var w = pw - 2 * margin; var h = ph - 2 * margin;
 
@@ -29,6 +30,32 @@ public static class SheetPrinter
         // police la plus grande que la hauteur d'une ligne permet (deux lignes de texte tiennent encore)
         var rowH = (h - 50) / (rows.Count + 1.5);
         var font = Math.Clamp(rowH * 0.42, 8, 24);
+
+        // colonnes Ligne et Section : largeur selon le texte, plafonnée ; la police baisse jusqu'à ce que tous les textes tiennent dans leur cellule
+        double lineCap = w * 0.3, secCap = w * 0.15;
+        var lineTexts = rows.Select(r => r.Unit.Length > 0 ? $"{r.Title} ({r.Unit})" : r.Title).ToList();
+        var groups = new List<(string Text, int Rows)>();
+        for (var r = 0; r < rows.Count;)
+        {
+            var end = r;
+            while (end + 1 < rows.Count && rows[end + 1].Groupe == rows[r].Groupe && rows[r].Groupe.Length > 0) end++;
+            if (rows[r].Groupe.Length > 0) groups.Add((rows[r].Groupe, end - r + 1));
+            r = end + 1;
+        }
+        static TextBlock Probe(string t, double f, bool bold) => new() { Text = t, FontSize = f, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
+        static double Natural(string t, double f, bool bold) { var tb = Probe(t, f, bold); tb.TextWrapping = TextWrapping.NoWrap; tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); return tb.DesiredSize.Width + 10; }
+        static double Needed(string t, double f, bool bold, double colWidth) { var tb = Probe(t, f, bold); tb.Measure(new Size(Math.Max(10, colWidth - 10), double.PositiveInfinity)); return tb.DesiredSize.Height + 6; }
+        double lineW = 0, secW = 0;
+        bool Fits(double f)
+        {
+            lineW = Math.Min(lineCap, lineTexts.Count == 0 ? 0 : lineTexts.Max(t => Natural(t, f, false)));
+            secW = Math.Max(Natural("Section", f, true), Math.Min(secCap, groups.Count == 0 ? 0 : groups.Max(g => Natural(g.Text, f, true))));
+            lineW = Math.Max(lineW, Natural("Ligne", f, true));
+            var avail = (h - (f + 5) * 1.4 - 8 - f * 2.4) / Math.Max(1, rows.Count); // hauteur d'une ligne après titre et en-têtes
+            return lineTexts.All(t => Needed(t, f, false, lineW) <= avail) && groups.All(g => Needed(g.Text, f, true, secW) <= avail * g.Rows);
+        }
+        while (font > 6 && !Fits(font)) font -= 0.5;
+        Fits(font);
         var root = new Grid { Width = w, Height = h, Background = Brushes.White };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -41,8 +68,8 @@ public static class SheetPrinter
         var offset = withSection ? 2 : 1; // colonnes avant les périodes
         var grid = new Grid();
         Grid.SetRow(grid, 1);
-        if (withSection) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // largeur selon le texte (plafonnée à 30 % : au-delà, le texte passe à la ligne)
+        if (withSection) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(secW) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(lineW) });
         foreach (var _ in headers) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         foreach (var _ in rows) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = font * 2.2 });
@@ -73,12 +100,12 @@ public static class SheetPrinter
             var end = r;
             while (end + 1 < rows.Count && rows[end + 1].Groupe == rows[r].Groupe && rows[r].Groupe.Length > 0) end++;
             var thick = r > 0 && (rows[r].Groupe.Length > 0 || rows[r - 1].Groupe.Length > 0) ? 2.2 : 0.7; // trait épais entre deux groupes
-            if (withSection) Put(r + 1, 0, rows[r].Groupe, top: thick, span: end - r + 1, bold: true, tint: true);
+            if (withSection) Put(r + 1, 0, rows[r].Groupe, top: thick, span: end - r + 1, bold: true, tint: true, maxText: secW - 10);
             for (var k = r; k <= end; k++)
             {
                 var row = rows[k];
                 var rowTop = k == r ? thick : 0.7;
-                Put(k + 1, offset - 1, row.Unit.Length > 0 ? $"{row.Title} ({row.Unit})" : row.Title, top: rowTop, maxText: w * 0.3);
+                Put(k + 1, offset - 1, row.Unit.Length > 0 ? $"{row.Title} ({row.Unit})" : row.Title, top: rowTop, maxText: lineW - 10);
                 for (var i = 0; i < headers.Count; i++)
                 {
                     var cell = i < row.Cells.Count ? row.Cells[i] : null;
@@ -98,6 +125,6 @@ public static class SheetPrinter
         var page = new Grid { Width = pw, Height = ph };
         page.Children.Add(root); root.Margin = new Thickness(margin); root.HorizontalAlignment = HorizontalAlignment.Left; root.VerticalAlignment = VerticalAlignment.Top;
         page.Measure(new Size(pw, ph)); page.Arrange(new Rect(0, 0, pw, ph)); page.UpdateLayout();
-        pd.PrintVisual(page, $"{title} {period}");
+        if (preview is not null) preview(page); else pd.PrintVisual(page, $"{title} {period}");
     }
 }
