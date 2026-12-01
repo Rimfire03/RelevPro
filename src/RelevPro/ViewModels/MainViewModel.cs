@@ -166,17 +166,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// contient &lt;vue&gt; (sans accents ni casse), avec la récurrence donnée si elle est indiquée. Sans correspondance : accueil habituel.</summary>
     public void OpenViewFromExeName(string? exePath, IReadOnlyList<string>? args = null)
     {
-        // raccourci : « RelevPro.exe --vue "cvc hebdo" » (cible du raccourci) ; sinon nom de l'exe
-        var i = args is null ? -1 : args.ToList().FindIndex(a => a.Equals("--vue", StringComparison.OrdinalIgnoreCase));
+        // raccourci : « RelevPro.exe --vue "cvc hebdo" » (aussi --vue=... ou --vue"..." collé) ; sinon nom de l'exe
         string[] parts;
-        if (i >= 0 && i + 1 < args!.Count) parts = args[i + 1].Split(new[] { '_', ' ' }, StringSplitOptions.RemoveEmptyEntries).Prepend("relevpro").ToArray();
+        var arg = args?.FirstOrDefault(a => a.StartsWith("--vue", StringComparison.OrdinalIgnoreCase));
+        if (arg is not null)
+        {
+            var value = arg[5..].TrimStart('=', ':');
+            if (value.Length == 0 && args!.ToList().IndexOf(arg) is var i && i + 1 < args!.Count) value = args[i + 1];
+            parts = value.Split(new[] { '_', ' ' }, StringSplitOptions.RemoveEmptyEntries).Prepend("relevpro").ToArray();
+        }
         else
         {
             var name = System.IO.Path.GetFileNameWithoutExtension(exePath ?? "") ?? "";
             parts = name.Split('_', StringSplitOptions.RemoveEmptyEntries);
         }
         if (parts.Length < 2 || Norm(parts[0]) != "relevpro") return;
-        Recurrence? rec = null; var words = new List<string>();
+        Recurrence? rec = null; var words = new List<string>(); Site? site = null;
         foreach (var p in parts.Skip(1))
         {
             var n = Norm(p);
@@ -185,11 +190,24 @@ public partial class MainViewModel : ObservableObject, IDisposable
             else if (n.StartsWith("trimestriel")) rec = Recurrence.Trimestriel;
             else if (n.StartsWith("semestriel")) rec = Recurrence.Semestriel;
             else if (n.StartsWith("annuel")) rec = Recurrence.Annuel;
+            else if (App.Sites.FirstOrDefault(x => Norm(x.Nom) == n) is { } st) site = st; // un mot qui est le nom d'un site : ouvre ce site
             else words.Add(n);
         }
-        var key = string.Concat(words);
+        if (site is not null && site.Id != App.CurrentSite.Id)
+        {
+            App.SwitchSite(site.Id); // le modèle de vue principal est remplacé : la vue s'ouvre dans le nouveau
+            (System.Windows.Application.Current.MainWindow?.DataContext as MainViewModel)?.OpenViewMatching(rec, string.Concat(words));
+            return;
+        }
+        OpenViewMatching(rec, string.Concat(words));
+    }
+
+    /// <summary>Ouvre la vue du site actif dont « famille + nom » ou « nom » correspond à <paramref name="key"/> (récurrence facultative).</summary>
+    private void OpenViewMatching(Recurrence? rec, string key)
+    {
         var views = App.Db.ReadingViews.AsNoTracking().ToList().Where(v => rec is null || v.Recurrence == rec).ToList();
-        var view = views.FirstOrDefault(v => Norm(v.Nom) == key) ?? views.FirstOrDefault(v => key.Length > 0 && Norm(v.Nom).Contains(key));
+        string[] Names(ReadingView v) => new[] { Norm(v.Nom), Norm(v.Famille + v.Nom), Norm(v.Nom + v.Famille) };
+        var view = views.FirstOrDefault(v => Names(v).Contains(key)) ?? views.FirstOrDefault(v => key.Length > 0 && Names(v).Any(n => n.Contains(key)));
         if (view is not null) OpenView(view.Id);
     }
 
