@@ -10,6 +10,7 @@ internal static class MeterEditor
     /// <summary>Liste déroulante : « (aucune) » puis le catalogue (plus la valeur actuelle si elle n'y figure plus).</summary>
     private static List<string> Choices(CatalogKind kind, string current)
     {
+        if (App.IsWritable) CatalogService.EnsureDefaults(App.Db); // catalogue vide (base ou site neuf) : valeurs usuelles
         var l = new List<string> { "(aucune)" };
         l.AddRange(CatalogService.Names(App.Db, kind));
         if (current.Length > 0 && !l.Contains(current)) l.Add(current);

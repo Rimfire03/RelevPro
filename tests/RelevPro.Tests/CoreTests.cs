@@ -200,6 +200,22 @@ public class CoreTests
     }
 
     [Fact]
+    public void Empty_unit_catalog_gets_default_units()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"relevpro-test-{Guid.NewGuid():N}.db");
+        try
+        {
+            var f = new DbContextFactory(path);
+            f.EnsureDatabaseUpToDate("test");
+            using var db = f.Create();
+            Assert.Empty(CatalogService.Names(db, CatalogKind.Unite));
+            CatalogService.EnsureDefaults(db);
+            Assert.Contains("m³", CatalogService.Names(db, CatalogKind.Unite));
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); try { File.Delete(path); } catch { } }
+    }
+
+    [Fact]
     public void Period_start_month_shifts_quarter_semester_year()
     {
         // trimestre commençant en février : fév-avr, mai-juil, août-oct, nov-janv
