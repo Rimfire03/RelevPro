@@ -1,3 +1,4 @@
+using TomLine.UI.Wpf.Controls;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -68,7 +69,7 @@ public partial class App
                 error = ex.Message;
             }
 
-            var choice = RelevPro.Services.Popup.Show(
+            var choice = TomLine.UI.Wpf.Controls.Popup.Show(
                 $"Impossible de joindre le serveur de base de données :\n{Settings.DatabaseServer.Describe()}\n\n{error}\n\n" +
                 "Oui : réessayer.\n" +
                 "Non : utiliser de nouveau le fichier SQLite local.\n" +
@@ -171,7 +172,7 @@ public partial class App
 
             _serverLockTimer?.Stop();
             _serverLock = null;
-            RelevPro.Services.Popup.Show(
+            TomLine.UI.Wpf.Controls.Popup.Show(
                 "Un autre poste a repris l'accès en écriture à la base (ce poste est resté injoignable trop longtemps).\n\n" +
                 "L'application va redémarrer en lecture seule.",
                 "Accès en écriture perdu", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -231,7 +232,7 @@ public partial class App
         {
             var pending = DbFactory.IsServer ? DbContextFactory.PendingServerMigrations(dbVersion) : DbContextFactory.PendingMigrations(dbVersion);
             var changes = string.Join("\n", pending.Select(c => "  • " + c));
-            var accepted = RelevPro.Services.Popup.Show(
+            var accepted = TomLine.UI.Wpf.Controls.Popup.Show(
                 $"La base de données est en version {dbVersion} ; cette version du logiciel ({CurrentVersion}) a besoin de la version {expected}.\n\n" +
                 $"Modifications à appliquer :\n{changes}\n\n" +
                 (DbFactory.IsServer

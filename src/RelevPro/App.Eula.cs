@@ -1,3 +1,4 @@
+using TomLine.UI.Wpf.Controls;
 using System.IO;
 using System.Text;
 using System.Windows;
@@ -63,7 +64,7 @@ public partial class App
         catch (Exception ex)
         {
             // Acceptation valable pour cette session ; elle sera redemandée au prochain lancement.
-            RelevPro.Services.Popup.Show($"Le contrat a été accepté, mais il n'a pas pu être enregistré dans :\n{EulaFilePath}\n\n{ex.Message}\n\n" +
+            TomLine.UI.Wpf.Controls.Popup.Show($"Le contrat a été accepté, mais il n'a pas pu être enregistré dans :\n{EulaFilePath}\n\n{ex.Message}\n\n" +
                             "Il vous sera de nouveau présenté au prochain lancement.",
                 "Contrat de licence", MessageBoxButton.OK, MessageBoxImage.Warning);
         }

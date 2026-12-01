@@ -1,3 +1,4 @@
+using TomLine.UI.Wpf.Controls;
 ﻿using System.Windows;
 using System.Windows.Controls;
 using RelevPro.Services;
@@ -249,7 +250,7 @@ public partial class DynamicEditWindow : Window
         {
             if (!reader())
             {
-                RelevPro.Services.Popup.Show(this, "Merci de renseigner tous les champs obligatoires.", "Champs manquants",
+                TomLine.UI.Wpf.Controls.Popup.Show(this, "Merci de renseigner tous les champs obligatoires.", "Champs manquants",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }

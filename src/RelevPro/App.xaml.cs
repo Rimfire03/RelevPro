@@ -1,3 +1,4 @@
+using TomLine.UI.Wpf.Controls;
 using System.IO;
 using System.Windows;
 using RelevPro.Core.Data;
@@ -29,7 +30,7 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += (_, ex) =>
         {
-            RelevPro.Services.Popup.Show(ex.Exception.ToString(), "Erreur non gérée", MessageBoxButton.OK, MessageBoxImage.Error);
+            TomLine.UI.Wpf.Controls.Popup.Show(ex.Exception.ToString(), "Erreur non gérée", MessageBoxButton.OK, MessageBoxImage.Error);
             ex.Handled = true;
         };
 
@@ -77,13 +78,13 @@ public partial class App : Application
         {
             // Base plus récente que le logiciel : proposer la mise à jour du logiciel plutôt qu'une erreur.
             if (!(ex.AppTooOld && OfferUpdateForNewerDatabase()))
-                RelevPro.Services.Popup.Show(ex.Message, "Démarrage impossible : version de la base de données", MessageBoxButton.OK, MessageBoxImage.Stop);
+                TomLine.UI.Wpf.Controls.Popup.Show(ex.Message, "Démarrage impossible : version de la base de données", MessageBoxButton.OK, MessageBoxImage.Stop);
             Shutdown(-1);
             return;
         }
         catch (Exception ex)
         {
-            RelevPro.Services.Popup.Show(
+            TomLine.UI.Wpf.Controls.Popup.Show(
                 $"Impossible d'ouvrir la base de données :\n{Settings?.ResolvedTarget.Describe()}\n\n{ex.Message}",
                 "Erreur au démarrage", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(-1);
@@ -110,7 +111,7 @@ public partial class App : Application
         AutoBackup.Start();
 
         if (IsReadOnly)
-            RelevPro.Services.Popup.Show(mainWindow, ReadOnlyMessage, "Données en lecture seule", MessageBoxButton.OK, MessageBoxImage.Information);
+            TomLine.UI.Wpf.Controls.Popup.Show(mainWindow, ReadOnlyMessage, "Données en lecture seule", MessageBoxButton.OK, MessageBoxImage.Information);
 
         (mainWindow.DataContext as ViewModels.MainViewModel)?.OpenViewFromExeName(Environment.ProcessPath, Environment.GetCommandLineArgs());
         NotificationsAtStartup();
