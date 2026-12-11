@@ -87,33 +87,63 @@ public partial class ReadingView : UserControl
         }
     }
 
-    /// <summary>Entrée : la case de la même colonne, ligne suivante (saisissable), prend le focus. La sauvegarde est différée
-    /// puis recharge les lignes (nouveaux contrôles) : on attend donc l'inactivité avant de chercher la case suivante.</summary>
-    private static void FocusNextRow(TextBox tb)
+    /// <summary>Déplace le focus vers une case voisine saisissable (<paramref name="dRow"/> / <paramref name="dCol"/> = -1, 0 ou 1) : Entrée (ligne
+    /// suivante) et flèches du clavier. Les cases non saisissables (période inactive, future) sont sautées. La sauvegarde est différée puis recharge
+    /// les lignes (nouveaux contrôles) : on attend donc l'inactivité avant de chercher la case cible.</summary>
+    private static void Navigate(FrameworkElement source, int dRow, int dCol)
     {
-        var grid = tb.FindAncestor<DataGrid>();
-        var row = tb.FindAncestor<DataGridRow>();
-        var column = tb.FindAncestor<DataGridCell>()?.Column;
-        if (grid is null || row is null || column is null) return;
-        var start = row.GetIndex() + 1;
-        grid.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() =>
-        {
-            for (var n = start; n < grid.Items.Count; n++)
-            {
-                grid.ScrollIntoView(grid.Items[n]);
-                grid.UpdateLayout();
-                if (grid.ItemContainerGenerator.ContainerFromIndex(n) is not DataGridRow r || column.GetCellContent(r) is not { } content) continue;
-                if (FindBox(content) is { IsVisible: true, IsEnabled: true } box) { box.Focus(); box.SelectAll(); return; }
-            }
-        }));
+        var grid = source.FindAncestor<DataGrid>();
+        var row = source.FindAncestor<DataGridRow>();
+        var column = source.FindAncestor<DataGridCell>()?.Column;
+        if (grid is null || row is null || column is null || (dRow == 0 && dCol == 0)) return;
+        var rowIndex = row.GetIndex(); var colIndex = grid.Columns.IndexOf(column);
+        grid.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => FocusNeighbour(grid, rowIndex, colIndex, dRow, dCol)));
     }
 
-    private static TextBox? FindBox(DependencyObject d)
+    private static void FocusNeighbour(DataGrid grid, int rowIndex, int colIndex, int dRow, int dCol)
     {
-        if (d is TextBox t) return t;
+        for (int r = rowIndex + dRow, c = colIndex + dCol; r >= 0 && r < grid.Items.Count && c >= 0 && c < grid.Columns.Count; r += dRow, c += dCol)
+        {
+            var col = grid.Columns[c];
+            if (col is not DataGridTemplateColumn || col.Visibility != Visibility.Visible) { if (dRow == 0) continue; else break; }
+            grid.ScrollIntoView(grid.Items[r], col);
+            grid.UpdateLayout();
+            if (grid.ItemContainerGenerator.ContainerFromIndex(r) is not DataGridRow container || col.GetCellContent(container) is not { } content) continue;
+            if (FindFocusable(content) is { } target)
+            {
+                target.Focus();
+                if (target is TextBox tb) tb.SelectAll();
+                return;
+            }
+        }
+    }
+
+    /// <summary>Contrôle saisissable de la case : champ de saisie (compteur) ou case à cocher (tâche), visible et actif.</summary>
+    private static FrameworkElement? FindFocusable(DependencyObject d)
+    {
+        if (d is TextBox { IsVisible: true, IsEnabled: true } t) return t;
+        if (d is CheckBox { IsVisible: true, IsEnabled: true } c) return c;
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
-            if (FindBox(VisualTreeHelper.GetChild(d, i)) is { } f) return f;
+            if (FindFocusable(VisualTreeHelper.GetChild(d, i)) is { } f) return f;
         return null;
+    }
+
+    /// <summary>Touche de navigation → (ligne, colonne). Gauche / droite ne quittent un champ que si le curseur est au bord (ou tout le texte est sélectionné).</summary>
+    private static bool TryNavigate(object sender, KeyEventArgs e)
+    {
+        if (sender is not FrameworkElement el) return false;
+        var (dr, dc) = e.Key switch { Key.Enter => (1, 0), Key.Down => (1, 0), Key.Up => (-1, 0), Key.Left => (0, -1), Key.Right => (0, 1), _ => (0, 0) };
+        if (dr == 0 && dc == 0) return false;
+        if (sender is TextBox tb && dc != 0)
+        {
+            var allSelected = tb.Text.Length > 0 && tb.SelectionLength == tb.Text.Length;
+            var atEdge = dc < 0 ? tb.SelectionStart == 0 && tb.SelectionLength == 0 : tb.SelectionStart == tb.Text.Length && tb.SelectionLength == 0;
+            if (!allSelected && !atEdge && tb.Text.Length > 0) return false; // laisser déplacer le curseur dans le texte
+        }
+        (sender as TextBox)?.GetBindingExpression(TextBox.TextProperty)?.UpdateSource(); // enregistre la valeur avant de partir
+        Navigate(el, dr, dc);
+        e.Handled = true;
+        return true;
     }
 
     private static DataTemplate CellTemplate(int i)
@@ -150,13 +180,7 @@ public partial class ReadingView : UserControl
             };
             tb.ContextMenu = menu;
         }));
-        box.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((s, e) =>
-        {
-            if (e.Key != Key.Enter || s is not TextBox tb) return;
-            tb.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
-            FocusNextRow(tb);
-            e.Handled = true;
-        }));
+        box.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((s, e) => TryNavigate(s, e)));
         grid.AppendChild(box);
 
         var check = new FrameworkElementFactory(typeof(CheckBox));
@@ -167,6 +191,7 @@ public partial class ReadingView : UserControl
         {
             if (s is CheckBox cb && cb.DataContext is LineRow row && i < row.Cells.Count) row.Cells[i].IsDone = cb.IsChecked == true;
         }));
+        check.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((s, e) => TryNavigate(s, e))); // flèches ; Espace coche / décoche
         check.SetBinding(UIElement.VisibilityProperty, new Binding($"Cells[{i}].CheckVisibility"));
         check.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
         check.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
