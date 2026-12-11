@@ -23,6 +23,13 @@ public partial class ReadingView : UserControl
             if (e.NewValue is ReadingViewModel n) { n.ColumnsChanged += RebuildColumns; n.PropertyChanged += OnVmChanged; LoadHidden(n.ViewId); RebuildColumns(); ApplySectionColumn(); }
         };
         SaisieGrid.PreviewMouseRightButtonUp += OnHeaderRightClick;
+        SaisieGrid.PreviewKeyDown += OnGridKey;
+        SaisieGrid.GotKeyboardFocus += (_, e) =>
+        {
+            if (e.NewFocus is not (TextBox or CheckBox) || e.NewFocus is not FrameworkElement fe) return;
+            if (fe.FindAncestor<DataGridCell>()?.Column is { } c) _lastCol = SaisieGrid.Columns.IndexOf(c);
+            if (fe.DataContext is LineRow lr && !ReferenceEquals(SaisieGrid.SelectedItem, lr)) SaisieGrid.SelectedItem = lr; // la ligne sélectionnée suit le focus (boutons Modifier / Dupliquer / Déplacer)
+        };
     }
 
     private void OnVmChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
@@ -35,6 +42,24 @@ public partial class ReadingView : UserControl
     {
         if (DataContext is not ReadingViewModel vm || SaisieGrid.Columns.Count == 0) return;
         SaisieGrid.Columns[0].Visibility = vm.HasSections && !_hidden.Contains(SaisieGrid.Columns[0].Header?.ToString() ?? "") ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private int _lastCol = -1; // dernière colonne de saisie où le focus s'est trouvé
+
+    /// <summary>Flèches avec le focus sur la grille elle-même (clic sur une ligne, une section, une récurrence...) et non dans une case de saisie :
+    /// le focus entre dans la case de saisie voisine de la ligne sélectionnée (dans la dernière colonne utilisée, sinon la première).</summary>
+    private void OnGridKey(object sender, KeyEventArgs e)
+    {
+        if (e.OriginalSource is TextBox or CheckBox || _dynamic.Count == 0) return;
+        var (dr, dc) = e.Key switch { Key.Down => (1, 0), Key.Up => (-1, 0), Key.Right => (0, 1), Key.Left => (0, -1), _ => (0, 0) };
+        if (dr == 0 && dc == 0) return;
+        var col = _lastCol >= 0 ? _lastCol : SaisieGrid.Columns.IndexOf(_dynamic[0]) - (dc == 0 ? 0 : 1);
+        if (dc == 0 && _lastCol < 0) dc = 0;
+        var row = SaisieGrid.SelectedIndex;
+        if (dr == 0) { if (row < 0) row = 0; dc = Math.Sign(dc); }
+        else if (row < 0) row = dr > 0 ? -1 : SaisieGrid.Items.Count;
+        FocusNeighbour(SaisieGrid, row, col, dr, dc);
+        e.Handled = true;
     }
 
     /// <summary>En-têtes (titres) des colonnes masquées par l'utilisateur, conservés quand les colonnes de période sont recréées.</summary>
