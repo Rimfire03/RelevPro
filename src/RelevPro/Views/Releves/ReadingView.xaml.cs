@@ -205,7 +205,7 @@ public partial class ReadingView : UserControl
             };
             tb.ContextMenu = menu;
         }));
-        box.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((s, e) => TryNavigate(s, e)));
+        box.AddHandler(UIElement.PreviewKeyDownEvent, new KeyEventHandler((s, e) => TryNavigate(s, e)));
         grid.AppendChild(box);
 
         var check = new FrameworkElementFactory(typeof(CheckBox));
@@ -216,7 +216,7 @@ public partial class ReadingView : UserControl
         {
             if (s is CheckBox cb && cb.DataContext is LineRow row && i < row.Cells.Count) row.Cells[i].IsDone = cb.IsChecked == true;
         }));
-        check.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((s, e) => TryNavigate(s, e))); // flèches ; Espace coche / décoche
+        check.AddHandler(UIElement.PreviewKeyDownEvent, new KeyEventHandler((s, e) => TryNavigate(s, e))); // flèches ; Espace coche / décoche
         check.SetBinding(UIElement.VisibilityProperty, new Binding($"Cells[{i}].CheckVisibility"));
         check.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
         check.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
